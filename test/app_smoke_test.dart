@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:face_ai/main.dart';
 
@@ -32,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('اسم الأغنية (اختياري)'), findsOneWidget);
     expect(find.text('حفظ مشروع الأغنية'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.tap(find.byWidgetPredicate((widget) => widget.runtimeType.toString().startsWith('DropdownButtonFormField')).first);
     await tester.pumpAndSettle();
     expect(find.text('مهرجانات'), findsOneWidget);
     await tester.tap(find.text('مهرجانات').last);

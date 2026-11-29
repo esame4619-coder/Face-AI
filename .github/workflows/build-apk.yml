@@ -96,7 +96,7 @@ jobs:
                   r'\s+android:label="[^"]*"',
                   '',
                   match.group(1),
-              ) + ' android:label="المحترف في AI">',
+              ) + ' android:label="استوديو الذكاء الاصطناعي">',
               content,
               count=1,
           )

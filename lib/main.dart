@@ -1540,7 +1540,9 @@ class _SettingsPageState extends State<SettingsPage> {
   bool isLoading = true;
   bool isTesting = false;
   bool isLoadingPool = false;
+  bool isLoadingAudioEngines = false;
   Map<String, dynamic>? poolStatus;
+  Map<String, dynamic>? audioEngineStatus;
   @override
   void initState() { super.initState(); loadSettings(); }
   Future<void> loadSettings() async {
@@ -1626,6 +1628,31 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => isLoadingPool = false);
     }
   }
+  Future<void> refreshAudioEngineStatus() async {
+    final value = normalizedUrl();
+    final uri = Uri.tryParse('$value/api/audio-engines/status');
+    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('احفظ رابط المدير أولاً.')));
+      return;
+    }
+    setState(() => isLoadingAudioEngines = true);
+    try {
+      final key = apiKeyController.text.trim();
+      final headers = key.isEmpty ? <String, String>{} : <String, String>{'Authorization': 'Bearer $key'};
+      final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        setState(() => audioEngineStatus = jsonDecode(response.body) as Map<String, dynamic>);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فحص محركات الصوت: ${response.statusCode}')));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فحص محركات الصوت: $error')));
+    } finally {
+      if (mounted) setState(() => isLoadingAudioEngines = false);
+    }
+  }
   @override
   void dispose() { controller.dispose(); apiKeyController.dispose(); super.dispose(); }
   @override
@@ -1654,6 +1681,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isTesting ? null : testConnection, icon: isTesting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering), label: const Text('اختبار الاتصال بالخادم'))),
                 const SizedBox(height: 8),
                 SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingPool ? null : refreshPoolStatus, icon: isLoadingPool ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.hub_outlined), label: const Text('عرض حالة مجموعة السيرفرات'))),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingAudioEngines ? null : refreshAudioEngineStatus, icon: isLoadingAudioEngines ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.graphic_eq), label: const Text('فحص محركات الصوت والموسيقى'))),
+                if (audioEngineStatus != null) ...[
+                  const SizedBox(height: 12),
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('محركات الصوت والموسيقى', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(audioEngineStatus!['voice_clone']?['configured'] == true ? Icons.check_circle : Icons.info_outline, color: audioEngineStatus!['voice_clone']?['configured'] == true ? Colors.green : Colors.amber), title: const Text('استنساخ الصوت — Chatterbox'), subtitle: Text(audioEngineStatus!['voice_clone']?['configured'] == true ? 'عنوان المحرك مضبوط على الخادم' : 'لم يتم ربط عامل استنساخ الصوت بعد')),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(audioEngineStatus!['music_generation']?['configured'] == true ? Icons.check_circle : Icons.info_outline, color: audioEngineStatus!['music_generation']?['configured'] == true ? Colors.green : Colors.amber), title: const Text('توليد الأغاني — ACE-Step'), subtitle: Text(audioEngineStatus!['music_generation']?['configured'] == true ? 'عنوان المحرك مضبوط على الخادم' : 'لم يتم ربط خادم توليد الأغاني بعد')),
+                    const Text('الفحص يوضح إعداد العناوين فقط، ولا يضمن أن GPU أو النموذج يعملان الآن.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                  ]))),
+                ],
                 if (poolStatus != null) ...[
                   const SizedBox(height: 12),
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1670,7 +1709,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
                 const SizedBox(height: 24),
                 const Divider(),
-                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('المحترف في AI')),
+                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('استوديو الذكاء الاصطناعي')),
               ],
             ),
     );

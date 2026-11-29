@@ -31,8 +31,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('اسم الأغنية (اختياري)'), findsOneWidget);
     expect(find.text('حفظ مشروع الأغنية'), findsOneWidget);
-    expect(find.text('صحوة بعد الوجع'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
     expect(find.text('مهرجانات'), findsOneWidget);
+    await tester.tap(find.text('مهرجانات').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('صحوة بعد الوجع'), findsOneWidget);
   });
 
   testWidgets('voice changer exposes the three voice categories', (tester) async {

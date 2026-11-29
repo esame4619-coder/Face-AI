@@ -33,8 +33,8 @@ void main() {
     );
     await tester.tap(tile);
     await tester.pumpAndSettle();
-    expect(find.text('حفظ إعدادات نموذج الصوت'), findsOneWidget);
-    expect(find.textContaining('تقدر تحفظ عينة الصوت'), findsOneWidget);
+    expect(find.text('استنساخ الصوت وحفظ WAV'), findsOneWidget);
+    expect(find.textContaining('يمكنك حفظ عينة الصوت'), findsOneWidget);
   });
 
   testWidgets('song studio exposes project preparation controls', (tester) async {
@@ -49,7 +49,7 @@ void main() {
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('اسم الأغنية (اختياري)'), findsOneWidget);
-    expect(find.text('حفظ مشروع الأغنية'), findsOneWidget);
+    expect(find.text('توليد الأغنية وحفظ MP3'), findsOneWidget);
     await tester.tap(find.byWidgetPredicate((widget) => widget.runtimeType.toString().startsWith('DropdownButtonFormField')).first);
     await tester.pumpAndSettle();
     expect(find.text('مهرجانات'), findsOneWidget);

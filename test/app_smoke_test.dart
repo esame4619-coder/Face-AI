@@ -3,7 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:face_ai/main.dart';
 
 void main() {
+  void useLargeViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   testWidgets('Arabic home screen starts successfully', (tester) async {
+    useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());
     await tester.pumpAndSettle();
 
@@ -15,6 +23,7 @@ void main() {
   });
 
   testWidgets('voice cloning screen can be opened', (tester) async {
+    useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('استنساخ الأصوات');
     await tester.scrollUntilVisible(
@@ -29,6 +38,7 @@ void main() {
   });
 
   testWidgets('song studio exposes project preparation controls', (tester) async {
+    useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('صناعة الأغاني');
     await tester.scrollUntilVisible(
@@ -51,6 +61,7 @@ void main() {
   });
 
   testWidgets('voice changer exposes the three voice categories', (tester) async {
+    useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('تغيير الأصوات');
     await tester.scrollUntilVisible(

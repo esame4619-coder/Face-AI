@@ -18,7 +18,7 @@ from worker_pool import dispatch_faceswap, dispatch_video_faceswap, dispatch_vid
 
 
 app = FastAPI(
-    title="Al Mohtarif AI Engine",
+    title="AI Studio Processing Engine",
     description="Private AI Processing Server",
     version="1.0.0"
 )
@@ -48,7 +48,7 @@ async def verify_api_key(authorization: str | None = Header(default=None)):
 @app.get("/")
 async def home():
     return {
-        "app": "المحترف في AI",
+        "app": "استوديو الذكاء الاصطناعي",
         "status": "running"
     }
 

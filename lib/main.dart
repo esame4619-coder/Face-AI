@@ -1236,8 +1236,8 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       if (!change) Card(child: Padding(
         padding: const EdgeInsets.all(14),
         child: Text(clone
-          ? 'تقدر تحفظ عينة الصوت وإعدادات النموذج دلوقتي. تشغيل الاستنساخ الفعلي هيتفعل بعد توصيل محرك الصوت.'
-          : 'تقدر تجهز وصف الأغنية والكلمات والإحساس وتحفظ المشروع. توليد الملف الصوتي هيتفعل بعد توصيل محرك الموسيقى.'),
+          ? 'يمكنك حفظ عينة الصوت وإعدادات النموذج كمسودة، أو استنساخ الصوت فعليًا عند اتصال محرك Chatterbox.'
+          : 'يمكنك حفظ وصف الأغنية والكلمات كمسودة، أو توليد ملف صوت حقيقي عند اتصال محرك ACE-Step.'),
       )),
     ]));
   }
@@ -1267,7 +1267,8 @@ class _SavedDraftPreview extends StatelessWidget {
           if (data['language'] != null) 'الطابع': data['language'].toString(),
           if (data['voice_type'] != null) 'نوع الصوت': data['voice_type'].toString(),
           if (data['voice_sample_name'] != null) 'عينة الصوت': data['voice_sample_name'].toString(),
-          'الحالة': 'محفوظة – في انتظار توصيل المحرك',
+          'الحالة': data['engine_status'] == 'completed' ? 'تم التوليد وحفظ الملف الصوتي' : 'محفوظة – في انتظار توصيل المحرك',
+          if (data['generated_audio_path'] != null) 'الملف الصوتي': data['generated_audio_path'].toString(),
         };
         return ListView(shrinkWrap: true, children: rows.entries.map((e) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),

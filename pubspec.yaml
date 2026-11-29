@@ -1,8 +1,8 @@
 name: face_ai
-description: تطبيق المحترف في AI - أدوات الذكاء الاصطناعي للصور والفيديو والصوت.
+description: استوديو الذكاء الاصطناعي - أدوات الصور والفيديو والصوت والإبداع.
 publish_to: 'none'
 
-version: 1.0.0+5
+version: 1.0.0+6
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

@@ -529,3 +529,41 @@ def test_change_voice_passes_selected_eq_preset_to_ffmpeg(monkeypatch):
     assert response.status_code == 200
     assert "equalizer=f=180" in captured["filter"]
     assert "equalizer=f=2500" in captured["filter"]
+
+
+def test_audio_engine_status_does_not_claim_unconfigured_engines_are_online(monkeypatch):
+    monkeypatch.delenv("CHATTERBOX_URL", raising=False)
+    monkeypatch.delenv("ACESTEP_URL", raising=False)
+    response = client.get("/api/audio-engines/status")
+    assert response.status_code == 200
+    assert response.json() == {
+        "voice_clone": {"configured": False},
+        "music_generation": {"configured": False},
+    }
+
+
+def test_voice_clone_requires_configured_chatterbox_worker(monkeypatch):
+    monkeypatch.delenv("CHATTERBOX_URL", raising=False)
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار صوت", "language": "ar", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+    assert response.status_code == 503
+
+
+def test_song_generation_requires_configured_ace_step_worker(monkeypatch):
+    monkeypatch.delenv("ACESTEP_URL", raising=False)
+    response = client.post(
+        "/api/generate-song",
+        data={
+            "prompt": "أغنية مصرية حزينة",
+            "lyrics": "كلمات تجريبية",
+            "genre": "شعبي",
+            "mood": "شجن",
+            "language": "مصري",
+            "voice_type": "رجل",
+            "duration": 90,
+        },
+    )
+    assert response.status_code == 503

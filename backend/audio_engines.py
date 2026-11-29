@@ -1,0 +1,215 @@
+"""Optional remote audio-model adapters for Chatterbox and ACE-Step.
+
+The manager stays lightweight: heavyweight model runtimes run on separate workers.
+"""
+import asyncio
+import json
+import logging
+import os
+from urllib.parse import urljoin
+
+import httpx
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+
+logger = logging.getLogger("mohtarif.audio")
+router = APIRouter()
+_MAX_REFERENCE_AUDIO = 30 * 1024 * 1024
+_MAX_GENERATED_AUDIO = 100 * 1024 * 1024
+_AUDIO_TIMEOUT = 900.0
+
+
+def _engine_url(name: str) -> str:
+    value = os.getenv(name, "").strip().rstrip("/")
+    if not value:
+        raise HTTPException(503, "محرك الصوت المطلوب غير متصل حاليًا.")
+    if not value.startswith("https://") and not (
+        value.startswith("http://127.0.0.1") or value.startswith("http://localhost")
+    ):
+        raise HTTPException(503, "عنوان محرك الصوت غير آمن أو غير صالح.")
+    return value
+
+
+def _auth_headers(name: str) -> dict[str, str]:
+    key = os.getenv(name, "").strip()
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
+@router.get("/api/audio-engines/status")
+async def audio_engines_status():
+    """Report configured URLs without exposing secrets or claiming workers are online."""
+    return {
+        "voice_clone": {"configured": bool(os.getenv("CHATTERBOX_URL", "").strip())},
+        "music_generation": {"configured": bool(os.getenv("ACESTEP_URL", "").strip())},
+    }
+
+
+@router.post("/api/voice-clone")
+async def voice_clone(
+    reference_audio: UploadFile = File(...),
+    text: str = Form(...),
+    language: str = Form(default="ar"),
+    voice_type: str = Form(default="رجل"),
+):
+    """Generate speech in a consenting reference speaker's voice using Chatterbox."""
+    if voice_type not in {"رجل", "امرأة", "طفل"}:
+        raise HTTPException(400, "فئة الصوت غير مدعومة.")
+    if language not in {"ar", "en", "da", "de", "el", "es", "fi", "fr", "he", "hi", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh"}:
+        raise HTTPException(400, "لغة توليد الصوت غير مدعومة.")
+    text = text.strip()
+    if not text:
+        raise HTTPException(400, "اكتب النص المطلوب نطقه.")
+    if len(text) > 300:
+        raise HTTPException(413, "الحد الأقصى للنص في طلب واحد 300 حرف.")
+    audio_data = await reference_audio.read(_MAX_REFERENCE_AUDIO + 1)
+    if not audio_data:
+        raise HTTPException(400, "عينة الصوت فارغة.")
+    if len(audio_data) > _MAX_REFERENCE_AUDIO:
+        raise HTTPException(413, "الحد الأقصى لعينة الصوت 30 ميجابايت.")
+
+    base_url = _engine_url("CHATTERBOX_URL")
+    files = {
+        "reference_audio": (
+            reference_audio.filename or "reference.wav",
+            audio_data,
+            reference_audio.content_type or "application/octet-stream",
+        )
+    }
+    data = {"text": text, "language_id": language}
+    try:
+        async with httpx.AsyncClient(timeout=_AUDIO_TIMEOUT) as client:
+            result = await client.post(
+                base_url + "/generate",
+                headers=_auth_headers("CHATTERBOX_API_KEY"),
+                data=data,
+                files=files,
+            )
+            if result.status_code != 200:
+                logger.warning("Chatterbox worker returned %s: %s", result.status_code, result.text[:1000])
+                raise HTTPException(503, "محرك استنساخ الصوت لم يتمكن من إنشاء الملف.")
+            if not result.content or len(result.content) > _MAX_GENERATED_AUDIO:
+                raise HTTPException(502, "ملف الصوت الناتج غير صالح أو أكبر من الحد المسموح.")
+            media_type = result.headers.get("content-type", "audio/wav").split(";")[0]
+            if not media_type.startswith("audio/"):
+                raise HTTPException(502, "محرك الصوت أرجع ملفًا غير صوتي.")
+            return Response(
+                content=result.content,
+                media_type=media_type,
+                headers={"Content-Disposition": 'attachment; filename="cloned-voice.wav"', "X-Audio-Engine": "Chatterbox-Multilingual"},
+            )
+    except HTTPException:
+        raise
+    except httpx.TimeoutException:
+        raise HTTPException(504, "انتهت مهلة محرك استنساخ الصوت. جرّب مرة أخرى.") from None
+    except httpx.HTTPError:
+        logger.exception("Could not reach Chatterbox worker")
+        raise HTTPException(503, "تعذر الاتصال بمحرك استنساخ الصوت.") from None
+
+
+@router.post("/api/generate-song")
+async def generate_song(
+    prompt: str = Form(default=""),
+    lyrics: str = Form(default=""),
+    genre: str = Form(default="بوب"),
+    mood: str = Form(default="حزين"),
+    language: str = Form(default="مصري"),
+    voice_type: str = Form(default="رجل"),
+    instrumental: bool = Form(default=False),
+    duration: int = Form(default=90),
+):
+    """Submit an ACE-Step task, wait for completion, and return the actual MP3 bytes."""
+    if not 10 <= duration <= 600:
+        raise HTTPException(400, "مدة الأغنية يجب أن تكون بين 10 ثوانٍ و10 دقائق.")
+    if voice_type not in {"رجل", "امرأة", "طفل"}:
+        raise HTTPException(400, "فئة صوت المغني غير مدعومة.")
+    if not instrumental and not lyrics.strip() and not prompt.strip():
+        raise HTTPException(400, "أدخل وصف الأغنية أو كلماتها.")
+    if len(prompt) > 5000 or len(lyrics) > 20000:
+        raise HTTPException(413, "وصف الأغنية أو الكلمات أطول من الحد المسموح.")
+
+    base_url = _engine_url("ACESTEP_URL")
+    language_code = "en" if "إنجليزي" in language else "ar"
+    caption_parts = [
+        prompt.strip(),
+        f"Genre: {genre}",
+        f"Mood: {mood}",
+        f"Language and dialect: {language}",
+        "Instrumental only, no vocals" if instrumental else f"Lead singer voice: {voice_type}",
+        "Full arrangement, coherent intro, verses, chorus and ending.",
+    ]
+    payload = {
+        "prompt": ", ".join(part for part in caption_parts if part),
+        "lyrics": "" if instrumental else lyrics.strip(),
+        "vocal_language": language_code,
+        "audio_format": "mp3",
+        "audio_duration": duration,
+        "thinking": True,
+        "use_format": False,
+        "batch_size": 1,
+        "model": os.getenv("ACESTEP_MODEL", "acestep-v15-turbo"),
+    }
+    headers = _auth_headers("ACESTEP_API_KEY")
+    try:
+        async with httpx.AsyncClient(timeout=_AUDIO_TIMEOUT) as client:
+            submitted = await client.post(base_url + "/release_task", json=payload, headers=headers)
+            submitted.raise_for_status()
+            submitted_json = submitted.json()
+            task_id = (submitted_json.get("data") or {}).get("task_id")
+            if not task_id:
+                logger.error("ACE-Step submission did not return task_id: %s", submitted.text[:1000])
+                raise HTTPException(502, "محرك الأغاني لم يُرجع رقم المهمة.")
+
+            deadline = asyncio.get_running_loop().time() + _AUDIO_TIMEOUT - 15
+            task_result = None
+            while asyncio.get_running_loop().time() < deadline:
+                await asyncio.sleep(5)
+                queried = await client.post(
+                    base_url + "/query_result",
+                    json={"task_id_list": [task_id]},
+                    headers=headers,
+                )
+                queried.raise_for_status()
+                entries = (queried.json().get("data") or [])
+                if not entries:
+                    continue
+                entry = entries[0]
+                status = entry.get("status")
+                if status == 2:
+                    logger.error("ACE-Step task failed: %s", str(entry.get("result", ""))[:1000])
+                    raise HTTPException(503, "محرك الأغاني لم يتمكن من إكمال التوليد.")
+                if status == 1:
+                    raw_result = entry.get("result", "[]")
+                    try:
+                        parsed = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
+                    except json.JSONDecodeError:
+                        parsed = []
+                    if isinstance(parsed, list) and parsed:
+                        task_result = parsed[0]
+                    elif isinstance(parsed, dict):
+                        task_result = parsed
+                    break
+
+            if not task_result or not task_result.get("file"):
+                raise HTTPException(504, "محرك الأغاني لم يُنهِ التوليد في الوقت المحدد.")
+
+            audio_url = urljoin(base_url + "/", str(task_result["file"]))
+            audio_response = await client.get(audio_url, headers=headers)
+            audio_response.raise_for_status()
+            audio_data = audio_response.content
+            if not audio_data or len(audio_data) > _MAX_GENERATED_AUDIO:
+                raise HTTPException(502, "ملف الأغنية الناتج فارغ أو أكبر من 100 ميجابايت.")
+            content_type = audio_response.headers.get("content-type", "audio/mpeg").split(";")[0]
+            if not content_type.startswith("audio/") and content_type != "application/octet-stream":
+                raise HTTPException(502, "محرك الأغاني أرجع ملفًا غير صوتي.")
+            return Response(
+                content=audio_data,
+                media_type="audio/mpeg",
+                headers={"Content-Disposition": 'attachment; filename="ai-song.mp3"', "X-Audio-Engine": "ACE-Step-1.5"},
+            )
+    except HTTPException:
+        raise
+    except httpx.TimeoutException:
+        raise HTTPException(504, "انتهت مهلة توليد الأغنية. جرّب مدة أقصر أو خادمًا أسرع.") from None
+    except httpx.HTTPError:
+        logger.exception("Could not reach ACE-Step worker")
+        raise HTTPException(503, "تعذر الاتصال بمحرك صناعة الأغاني.") from None

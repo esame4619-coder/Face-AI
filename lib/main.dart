@@ -965,7 +965,14 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
   bool get clone => widget.mode == 'voice'; bool get change => widget.mode == 'changevoice';
   Future<void> pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.custom, withData: true, allowedExtensions: ['wav','mp3','m4a','aac','ogg','flac']);
-    if (result != null && result.files.isNotEmpty && mounted) setState(() => audio = result.files.single);
+    if (result != null && result.files.isNotEmpty && mounted) {
+      final selected = result.files.single;
+      if (selected.size > 30 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حجم الملف الصوتي لازم يكون 30 ميجابايت أو أقل.')));
+        return;
+      }
+      setState(() => audio = selected);
+    }
   }
   Future<void> prepare() async {
     if (clone && (name.text.trim().isEmpty || audio == null || !consent)) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم النموذج وارفع عينة وأكد امتلاكك موافقة صاحب الصوت.'))); return; }
@@ -975,6 +982,8 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     await saveDraft();
   }
   Future<void> saveDraft() async {
+    if (isProcessing) return;
+    setState(() => isProcessing = true);
     try {
       final directory = await getApplicationDocumentsDirectory();
       final stamp = DateTime.now().millisecondsSinceEpoch;
@@ -987,7 +996,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       }
       final draft = <String, dynamic>{
         'type': clone ? 'voice_clone' : 'song',
-        'title': clone ? name.text.trim() : 'مشروع أغنية',
+        'title': name.text.trim().isNotEmpty ? name.text.trim() : (clone ? 'نموذج صوت' : 'مشروع أغنية'),
         'created_at': DateTime.now().toIso8601String(),
         'voice_sample_path': samplePath,
         'voice_sample_name': clone ? audio?.name : null,
@@ -1010,6 +1019,8 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       )));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ المشروع: $error')));
+    } finally {
+      if (mounted) setState(() => isProcessing = false);
     }
   }
   Future<void> convertVoice() async {
@@ -1066,7 +1077,9 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         DropdownButtonFormField<String>(initialValue: language, decoration: const InputDecoration(labelText: 'طابع المعالجة الصوتية EQ', border: OutlineInputBorder()), items: const ['مصري','خليجي','فصحى','إنجليزي أمريكي','إنجليزي بريطاني'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => language = v ?? language)),
 
       ] else ...[
-        TextField(controller: prompt, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'وصف الأغنية', hintText: 'أغنية رومانسية مصرية بإيقاع هادئ...', border: OutlineInputBorder())),
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الأغنية (اختياري)', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        TextField(controller: prompt, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'وصف الأغنية', hintText: 'أغنية مصرية بإحساس شجن وإيقاع هادئ...', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(controller: lyrics, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'كلمات الأغنية (اختياري)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
@@ -1074,6 +1087,22 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: mood, decoration: const InputDecoration(labelText: 'الإحساس والحالة العاطفية', border: OutlineInputBorder()), items: const ['حزين','شجن','عتاب','ألم','صحوة بعد الوجع','رومانسي','فرح','حماس','أمل'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => mood = v ?? mood)),
 
+        if (!instrumental) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: voiceType,
+            decoration: const InputDecoration(labelText: 'فئة صوت المغني', border: OutlineInputBorder()),
+            items: const ['رجل','امرأة','طفل'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) => setState(() => voiceType = v ?? voiceType),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: language,
+            decoration: const InputDecoration(labelText: 'لغة / طابع الغناء', border: OutlineInputBorder()),
+            items: const ['مصري','خليجي','عربي فصحى','إنجليزي'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) => setState(() => language = v ?? language),
+          ),
+        ],
         SwitchListTile(value: instrumental, onChanged: (v) => setState(() => instrumental = v), title: const Text('موسيقى فقط بدون غناء')),
       ],
       const SizedBox(height: 20), FilledButton.icon(

@@ -112,8 +112,8 @@ class HomePage extends StatelessWidget {
     },
     {
       'name': 'استنساخ الأصوات',
-      'description': 'محرك استنساخ الصوت قيد التجهيز',
-      'status': 'قريباً',
+      'description': 'تجهيز عينة الصوت وحفظ إعدادات النموذج',
+      'status': 'واجهة جاهزة',
       'icon': Icons.record_voice_over,
       'color': Color(0xFF06B6D4),
       'type': 'voice',
@@ -127,8 +127,8 @@ class HomePage extends StatelessWidget {
     },
     {
       'name': 'صناعة الأغاني',
-      'description': 'محرك توليد الأغاني قيد التجهيز',
-      'status': 'قريباً',
+      'description': 'كتابة الكلمات وتحديد اللون والإحساس وحفظ المشروع',
+      'status': 'واجهة جاهزة',
       'icon': Icons.music_note,
       'color': Color(0xFFF59E0B),
       'type': 'music',
@@ -972,7 +972,45 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     if (change && audio == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختار الملف الصوتي أولاً.'))); return; }
     if (change) { await convertVoice(); return; }
     if (!clone && prompt.text.trim().isEmpty && lyrics.text.trim().isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب وصف الأغنية أو كلماتها.'))); return; }
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('محرك استنساخ الصوت وتوليد الأغاني لم يُربط بعد. لم يتم إنشاء نتيجة وهمية.')));
+    await saveDraft();
+  }
+  Future<void> saveDraft() async {
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      String? samplePath;
+      if (clone && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
+        final extension = audio!.name.contains('.') ? audio!.name.split('.').last.toLowerCase() : 'wav';
+        final sample = File('${directory.path}/voice_sample_$stamp.$extension');
+        await sample.writeAsBytes(audio!.bytes!, flush: true);
+        samplePath = sample.path;
+      }
+      final draft = <String, dynamic>{
+        'type': clone ? 'voice_clone' : 'song',
+        'title': clone ? name.text.trim() : 'مشروع أغنية',
+        'created_at': DateTime.now().toIso8601String(),
+        'voice_sample_path': samplePath,
+        'voice_sample_name': clone ? audio?.name : null,
+        'lyrics_to_read': clone ? lyrics.text.trim() : null,
+        'song_prompt': clone ? null : prompt.text.trim(),
+        'lyrics': clone ? null : lyrics.text.trim(),
+        'genre': clone ? null : genre,
+        'mood': clone ? null : mood,
+        'language': clone ? null : language,
+        'voice_type': clone ? null : voiceType,
+        'instrumental': clone ? null : instrumental,
+        'consent_confirmed': clone ? consent : null,
+        'engine_status': 'pending_connection',
+      };
+      final file = File('${directory.path}/project_$stamp.json');
+      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(draft), flush: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        clone ? 'اتحفظت عينة الصوت وإعدادات النموذج في أعمالي.' : 'اتحفظ مشروع الأغنية وكلماته في أعمالي.',
+      )));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ المشروع: $error')));
+    }
   }
   Future<void> convertVoice() async {
     if (audio == null || isProcessing) return;
@@ -1038,14 +1076,62 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
 
         SwitchListTile(value: instrumental, onChanged: (v) => setState(() => instrumental = v), title: const Text('موسيقى فقط بدون غناء')),
       ],
-      const SizedBox(height: 20), FilledButton.icon(onPressed: isProcessing ? null : prepare, icon: isProcessing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow), label: Text(isProcessing ? 'جارٍ تحويل الصوت...' : clone ? 'تجهيز نموذج الصوت' : change ? 'تحويل الصوت وحفظ MP3' : 'تجهيز الأغنية')),
+      const SizedBox(height: 20), FilledButton.icon(
+        onPressed: isProcessing ? null : prepare,
+        icon: isProcessing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(change ? Icons.graphic_eq : Icons.save_alt),
+        label: Text(isProcessing ? 'جارٍ تحويل الصوت...' : clone ? 'حفظ إعدادات نموذج الصوت' : change ? 'تحويل الصوت وحفظ MP3' : 'حفظ مشروع الأغنية'),
+      ),
       if (change) const Padding(padding: EdgeInsets.only(top: 10), child: Text('تأثيرات طبقة الصوت ومعادل EQ فقط؛ لا تغيّر اللهجة المنطوقة ولا تستنسخ هوية صوت شخص.', textAlign: TextAlign.center)),
       if (changedVoice != null) Card(child: ListTile(leading: const Icon(Icons.audio_file), title: const Text('تم حفظ الصوت المحوّل'), subtitle: Text(changedVoice!.path), trailing: const Icon(Icons.check_circle))),
-      if (!change) const SizedBox(height: 12), if (!change) const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('محرك استنساخ الصوت وتوليد الأغاني لم يُربط بعد؛ لن يتم عرض نتائج وهمية.'))),
+      if (!change) const SizedBox(height: 12),
+      if (!change) Card(child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(clone
+          ? 'تقدر تحفظ عينة الصوت وإعدادات النموذج دلوقتي. تشغيل الاستنساخ الفعلي هيتفعل بعد توصيل محرك الصوت.'
+          : 'تقدر تجهز وصف الأغنية والكلمات والإحساس وتحفظ المشروع. توليد الملف الصوتي هيتفعل بعد توصيل محرك الموسيقى.'),
+      )),
     ]));
   }
   Widget _audioTile() => Card(child: ListTile(leading: const Icon(Icons.audio_file), title: Text(audio?.name ?? 'اختيار ملف صوتي'), subtitle: const Text('WAV / MP3 / M4A / AAC / OGG / FLAC'), trailing: const Icon(Icons.upload_file), onTap: pickAudio));
 }
+
+class _SavedDraftPreview extends StatelessWidget {
+  final File file;
+  const _SavedDraftPreview({required this.file});
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: file.readAsString(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError || !snapshot.hasData) return const Center(child: Text('تعذر قراءة المسودة.'));
+      try {
+        final data = jsonDecode(snapshot.data!) as Map<String, dynamic>;
+        final clone = data['type'] == 'voice_clone';
+        final rows = <String, String>{
+          'النوع': clone ? 'نموذج استنساخ صوت' : 'مشروع أغنية',
+          'الاسم': data['title']?.toString() ?? 'بدون اسم',
+          if (data['song_prompt'] != null && data['song_prompt'].toString().isNotEmpty) 'وصف الأغنية': data['song_prompt'].toString(),
+          if (data['lyrics'] != null && data['lyrics'].toString().isNotEmpty) 'الكلمات': data['lyrics'].toString(),
+          if (data['lyrics_to_read'] != null && data['lyrics_to_read'].toString().isNotEmpty) 'نص القراءة': data['lyrics_to_read'].toString(),
+          if (data['genre'] != null) 'اللون الموسيقي': data['genre'].toString(),
+          if (data['mood'] != null) 'الإحساس': data['mood'].toString(),
+          if (data['language'] != null) 'الطابع': data['language'].toString(),
+          if (data['voice_type'] != null) 'نوع الصوت': data['voice_type'].toString(),
+          if (data['voice_sample_name'] != null) 'عينة الصوت': data['voice_sample_name'].toString(),
+          'الحالة': 'محفوظة – في انتظار توصيل المحرك',
+        };
+        return ListView(shrinkWrap: true, children: rows.entries.map((e) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.key, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            const SizedBox(height: 3), Text(e.value),
+          ]),
+        )).toList());
+      } catch (_) { return const Center(child: Text('ملف المسودة غير صالح.')); }
+    },
+  );
+}
+
 // صفحة أعمالي: تعرض النتائج المحفوظة محلياً على الهاتف
 
 class MyWorksPage extends StatefulWidget {
@@ -1077,7 +1163,8 @@ class _MyWorksPageState extends State<MyWorksPage> {
             return name.startsWith('faceswap_') ||
                 name.startsWith('enhanced_') ||
                 name.startsWith('faceswap_video_') ||
-                name.startsWith('changed_voice_');
+                name.startsWith('changed_voice_') ||
+                name.startsWith('project_');
           })
           .toList()
         ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
@@ -1097,6 +1184,7 @@ class _MyWorksPageState extends State<MyWorksPage> {
     final name = file.uri.pathSegments.last;
     if (name.startsWith('faceswap_video_')) return 'فيديو بعد تبديل الوجه';
     if (name.startsWith('changed_voice_')) return 'صوت بعد تغيير الطبقة';
+    if (name.startsWith('project_')) return 'مسودة مشروع صوتي';
     return name.startsWith('faceswap_') ? 'نتيجة تبديل وجه' : 'صورة محسّنة';
   }
 
@@ -1137,7 +1225,9 @@ class _MyWorksPageState extends State<MyWorksPage> {
               Flexible(
                 child: file.path.endsWith('.mp4')
                     ? _SavedVideoPreview(file: file)
-                    : file.path.endsWith('.mp3')
+                    : file.path.endsWith('.json')
+                        ? _SavedDraftPreview(file: file)
+                        : file.path.endsWith('.mp3')
                         ? Column(mainAxisSize: MainAxisSize.min, children: [
                             const Icon(Icons.audio_file, size: 64),
                             const SizedBox(height: 8),
@@ -1226,7 +1316,11 @@ class _MyWorksPageState extends State<MyWorksPage> {
                           child: Column(
                             children: [
                               Expanded(
-                                child: file.path.toLowerCase().endsWith('.mp4') ? Container(width: double.infinity, color: const Color(0xFF111321), child: const Center(child: Icon(Icons.play_circle_fill, size: 64, color: Color(0xFF9B7BFA)))) : Image.file(file, width: double.infinity, fit: BoxFit.cover),
+                                child: file.path.toLowerCase().endsWith('.mp4')
+                                  ? Container(width: double.infinity, color: const Color(0xFF111321), child: const Center(child: Icon(Icons.play_circle_fill, size: 64, color: Color(0xFF9B7BFA))))
+                                  : file.path.toLowerCase().endsWith('.json')
+                                    ? const Center(child: Icon(Icons.description_outlined, size: 64, color: Color(0xFF9B7BFA)))
+                                    : Image.file(file, width: double.infinity, fit: BoxFit.cover),
                               ),
                               ListTile(
                                 dense: true,

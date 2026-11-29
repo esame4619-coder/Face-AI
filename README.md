@@ -105,3 +105,8 @@ pytest backend/tests -q
 
 ## تحسين الصور بالذكاء الاصطناعي (EDSR x2)
 دفتر Colab يثبت نموذج EDSR x2 المفتوح المصدر ويضعه في `/content/models/EDSR_x2.pb`. عند تشغيل الخادم، يعلن `GET /health` عن `ai_enhance_available=true` إذا كان النموذج صالحاً، ويرجع `POST /api/enhance` ترويسة `X-Enhancement-Engine: EDSR-x2`. إذا لم يتوفر النموذج أو فشل، يعمل تحسين Pillow الاحتياطي وتظهر الترويسة `Pillow-fallback`. تم وضع حد ذاكرة للمعالجة الكبيرة.
+
+
+## محركات الصوت والموسيقى
+
+نتائج اختيار محركات الاستنساخ العربي وتوليد الأغاني وخيارات الترخيص والعتاد في [docs/AI_ENGINES_RESEARCH.md](docs/AI_ENGINES_RESEARCH.md). هذه محركات مرشحة للدمج وليست خدمات منشورة تلقائيًا.

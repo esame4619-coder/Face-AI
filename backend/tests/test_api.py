@@ -567,3 +567,105 @@ def test_song_generation_requires_configured_ace_step_worker(monkeypatch):
         },
     )
     assert response.status_code == 503
+
+
+
+def test_voice_clone_forwards_sample_to_chatterbox_and_returns_audio(monkeypatch):
+    import audio_engines
+
+    class FakeResponse:
+        status_code = 200
+        content = b"RIFF-test-wav"
+        headers = {"content-type": "audio/wav"}
+        text = ""
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, **kwargs):
+            assert url == "https://voice.example/generate"
+            assert kwargs["headers"]["Authorization"] == "Bearer voice-secret"
+            assert kwargs["data"]["language_id"] == "ar"
+            assert "reference_audio" in kwargs["files"]
+            return FakeResponse()
+
+    monkeypatch.setenv("CHATTERBOX_URL", "https://voice.example")
+    monkeypatch.setenv("CHATTERBOX_API_KEY", "voice-secret")
+    monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار", "language": "ar", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"audio-bytes", "audio/wav")},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/wav")
+    assert response.content == b"RIFF-test-wav"
+
+
+def test_song_generation_submits_polls_and_downloads_mp3(monkeypatch):
+    import audio_engines
+
+    class FakeResponse:
+        def __init__(self, status_code=200, payload=None, content=b"", headers=None):
+            self.status_code = status_code
+            self._payload = payload or {}
+            self.content = content
+            self.headers = headers or {}
+            self.text = ""
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("unexpected HTTP failure")
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                assert kwargs["json"]["vocal_language"] == "ar"
+                return FakeResponse(payload={"data": {"task_id": "task-123"}})
+            assert url.endswith("/query_result")
+            return FakeResponse(payload={"data": [{
+                "task_id": "task-123",
+                "status": 1,
+                "result": '[{"file":"/v1/audio?path=/tmp/song.mp3"}]',
+            }]})
+
+        async def get(self, url, **kwargs):
+            assert url == "https://music.example/v1/audio?path=/tmp/song.mp3"
+            return FakeResponse(content=b"ID3-test-mp3", headers={"content-type": "audio/mpeg"})
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setenv("ACESTEP_URL", "https://music.example")
+    monkeypatch.setenv("ACESTEP_API_KEY", "music-secret")
+    monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    monkeypatch.setattr(audio_engines.asyncio, "sleep", no_sleep)
+    response = client.post(
+        "/api/generate-song",
+        data={
+            "prompt": "أغنية مصرية",
+            "lyrics": "كلمات تجريبية",
+            "genre": "شعبي",
+            "mood": "شجن",
+            "language": "مصري",
+            "voice_type": "رجل",
+            "instrumental": "false",
+            "duration": "90",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/mpeg")
+    assert response.content == b"ID3-test-mp3"

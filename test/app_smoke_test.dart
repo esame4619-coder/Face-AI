@@ -36,7 +36,7 @@ void main() {
     expect(find.text('مهرجانات'), findsOneWidget);
     await tester.tap(find.text('مهرجانات').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.tap(find.byWidgetPredicate((widget) => widget.runtimeType.toString().startsWith('DropdownButtonFormField')).at(1));
     await tester.pumpAndSettle();
     expect(find.text('صحوة بعد الوجع'), findsOneWidget);
   });

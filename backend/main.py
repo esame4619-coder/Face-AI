@@ -392,3 +392,8 @@ async def change_voice(
         except Exception:
             logger.exception("Voice effect processing failed")
             raise HTTPException(503, "تعذر تحويل الصوت. تأكد من جاهزية خادم FFmpeg.") from None
+
+
+# Optional remote audio engines; authentication is enforced at the router boundary.
+from audio_engines import router as audio_engines_router
+app.include_router(audio_engines_router, dependencies=[Depends(verify_api_key)])

@@ -111,3 +111,11 @@ pytest backend/tests -q
 ## محركات الصوت والموسيقى
 
 نتائج اختيار محركات الاستنساخ العربي وتوليد الأغاني وخيارات الترخيص والعتاد في [docs/AI_ENGINES_RESEARCH.md](docs/AI_ENGINES_RESEARCH.md). هذه محركات مرشحة للدمج وليست خدمات منشورة تلقائيًا.
+
+
+## تشغيل محركات الصوت على Colab
+
+- [عامل استنساخ الصوت العربي — Chatterbox](deploy/Chatterbox-Arabic-Colab-Worker.ipynb)
+- [عامل توليد الأغاني — ACE-Step 1.5](deploy/ACE-Step-Music-Colab-Worker.ipynb)
+
+كل دفتر ينشئ عاملًا مؤقتًا برابط Cloudflare. بعد تشغيله، انسخ الرابط والمفتاح إلى متغيرات البيئة الموثقة في [دليل النشر](backend/DEPLOYMENT.md). إيقاف جلسة Colab يوقف العامل والرابط.

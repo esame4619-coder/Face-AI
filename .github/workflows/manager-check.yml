@@ -1,0 +1,26 @@
+name: Validate Processing Manager
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/manager/**'
+      - '.github/workflows/manager-check.yml'
+  pull_request:
+    paths:
+      - 'backend/manager/**'
+      - '.github/workflows/manager-check.yml'
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install -r backend/manager/requirements.txt
+      - name: Compile manager
+        run: python -m py_compile backend/manager/main.py
+      - name: Build container
+        run: docker build -t face-ai-manager backend/manager

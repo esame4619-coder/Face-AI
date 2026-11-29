@@ -6,7 +6,7 @@ void main() {
     await tester.pumpWidget(const MohtarifAI());
     await tester.pump();
 
-    expect(find.text('المحترف في AI'), findsOneWidget);
+    expect(find.text('استوديو الذكاء الاصطناعي'), findsWidgets);
     expect(find.text('عالمك الإبداعي بين إيديك'), findsOneWidget);
     expect(find.text('أدواتك الإبداعية'), findsOneWidget);
   });

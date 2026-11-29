@@ -961,7 +961,7 @@ class AudioStudioPage extends StatefulWidget {
 }
 class _AudioStudioPageState extends State<AudioStudioPage> {
   final name = TextEditingController(); final lyrics = TextEditingController(); final prompt = TextEditingController();
-  PlatformFile? audio; String language = 'مصري'; String genre = 'بوب'; String mood = 'رومانسي'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
+  PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'رومانسي'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
   bool get clone => widget.mode == 'voice'; bool get change => widget.mode == 'changevoice';
   Future<void> pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.custom, withData: true, allowedExtensions: ['wav','mp3','m4a','aac','ogg','flac']);
@@ -975,44 +975,64 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     }
   }
   Future<void> prepare() async {
-    if (clone && (name.text.trim().isEmpty || audio == null || !consent)) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم النموذج وارفع عينة وأكد امتلاكك موافقة صاحب الصوت.'))); return; }
-    if (change && audio == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختار الملف الصوتي أولاً.'))); return; }
+    if (clone && (name.text.trim().isEmpty || audio == null || !consent)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم النموذج وارفع عينة وأكد امتلاكك موافقة صاحب الصوت.')));
+      return;
+    }
+    if (change && audio == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختار الملف الصوتي أولاً.')));
+      return;
+    }
+    if (clone && lyrics.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب النص الذي تريد سماعه بالصوت المستنسخ.')));
+      return;
+    }
     if (change) { await convertVoice(); return; }
-    if (!clone && prompt.text.trim().isEmpty && lyrics.text.trim().isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب وصف الأغنية أو كلماتها.'))); return; }
-    await saveDraft();
+    if (clone) { await cloneVoice(); return; }
+    if (prompt.text.trim().isEmpty && lyrics.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب وصف الأغنية أو كلماتها.')));
+      return;
+    }
+    await generateSong();
   }
+
+  Future<void> _saveDraftRecord({String? generatedAudioPath, bool generated = false}) async {
+    final directory = await getApplicationDocumentsDirectory();
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    String? samplePath;
+    if (clone && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
+      final extension = audio!.name.contains('.') ? audio!.name.split('.').last.toLowerCase() : 'wav';
+      final sample = File('${directory.path}/voice_sample_$stamp.$extension');
+      await sample.writeAsBytes(audio!.bytes!, flush: true);
+      samplePath = sample.path;
+    }
+    final draft = <String, dynamic>{
+      'type': clone ? 'voice_clone' : 'song',
+      'title': name.text.trim().isNotEmpty ? name.text.trim() : (clone ? 'نموذج صوت' : 'مشروع أغنية'),
+      'created_at': DateTime.now().toIso8601String(),
+      'voice_sample_path': samplePath,
+      'voice_sample_name': clone ? audio?.name : null,
+      'lyrics_to_read': clone ? lyrics.text.trim() : null,
+      'song_prompt': clone ? null : prompt.text.trim(),
+      'lyrics': clone ? null : lyrics.text.trim(),
+      'genre': clone ? null : genre,
+      'mood': clone ? null : mood,
+      'language': clone ? cloneLanguage : language,
+      'voice_type': clone ? null : voiceType,
+      'instrumental': clone ? null : instrumental,
+      'consent_confirmed': clone ? consent : null,
+      'generated_audio_path': generatedAudioPath,
+      'engine_status': generated ? 'completed' : 'pending_connection',
+    };
+    final file = File('${directory.path}/project_$stamp.json');
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(draft), flush: true);
+  }
+
   Future<void> saveDraft() async {
     if (isProcessing) return;
     setState(() => isProcessing = true);
     try {
-      final directory = await getApplicationDocumentsDirectory();
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      String? samplePath;
-      if (clone && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
-        final extension = audio!.name.contains('.') ? audio!.name.split('.').last.toLowerCase() : 'wav';
-        final sample = File('${directory.path}/voice_sample_$stamp.$extension');
-        await sample.writeAsBytes(audio!.bytes!, flush: true);
-        samplePath = sample.path;
-      }
-      final draft = <String, dynamic>{
-        'type': clone ? 'voice_clone' : 'song',
-        'title': name.text.trim().isNotEmpty ? name.text.trim() : (clone ? 'نموذج صوت' : 'مشروع أغنية'),
-        'created_at': DateTime.now().toIso8601String(),
-        'voice_sample_path': samplePath,
-        'voice_sample_name': clone ? audio?.name : null,
-        'lyrics_to_read': clone ? lyrics.text.trim() : null,
-        'song_prompt': clone ? null : prompt.text.trim(),
-        'lyrics': clone ? null : lyrics.text.trim(),
-        'genre': clone ? null : genre,
-        'mood': clone ? null : mood,
-        'language': clone ? null : language,
-        'voice_type': clone ? null : voiceType,
-        'instrumental': clone ? null : instrumental,
-        'consent_confirmed': clone ? consent : null,
-        'engine_status': 'pending_connection',
-      };
-      final file = File('${directory.path}/project_$stamp.json');
-      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(draft), flush: true);
+      await _saveDraftRecord();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         clone ? 'اتحفظت عينة الصوت وإعدادات النموذج في أعمالي.' : 'اتحفظ مشروع الأغنية وكلماته في أعمالي.',
@@ -1023,6 +1043,99 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       if (mounted) setState(() => isProcessing = false);
     }
   }
+
+  Future<String> _backendBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    var baseUrl = (prefs.getString('backend_url') ?? '').trim();
+    while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
+    if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+    return baseUrl;
+  }
+
+  Future<Map<String, String>> _apiHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = (prefs.getString('backend_api_key') ?? '').trim();
+    return key.isEmpty ? {} : {'Authorization': 'Bearer $key'};
+  }
+
+  Future<void> cloneVoice() async {
+    if (isProcessing || audio?.bytes == null || audio!.bytes!.isEmpty) return;
+    setState(() => isProcessing = true);
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('${await _backendBaseUrl()}/api/voice-clone'));
+      request.headers.addAll(await _apiHeaders());
+      request.fields['text'] = lyrics.text.trim();
+      request.fields['language'] = cloneLanguage;
+      request.fields['voice_type'] = voiceType;
+      request.files.add(http.MultipartFile.fromBytes(
+        'reference_audio', audio!.bytes!, filename: audio!.name,
+      ));
+      final streamed = await request.send().timeout(const Duration(minutes: 15));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode != 200) {
+        String message = 'الخادم رد برمز ${response.statusCode}.';
+        try { message = (jsonDecode(response.body) as Map)['detail']?.toString() ?? message; } catch (_) {}
+        throw Exception(message);
+      }
+      if (response.bodyBytes.isEmpty || !response.headers['content-type'].toString().startsWith('audio/')) {
+        throw Exception('محرك الصوت لم يُرجع ملفًا صوتيًا صالحًا.');
+      }
+      final directory = await getApplicationDocumentsDirectory();
+      final output = File('${directory.path}/cloned_voice_${DateTime.now().millisecondsSinceEpoch}.wav');
+      await output.writeAsBytes(response.bodyBytes, flush: true);
+      await _saveDraftRecord(generatedAudioPath: output.path, generated: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم استنساخ الصوت وحفظ ملف WAV في أعمالي.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر استنساخ الصوت؛ تم حفظ إعدادات المشروع كمسودة. السبب: $error')));
+      await _saveDraftRecord();
+    } finally {
+      if (mounted) setState(() => isProcessing = false);
+    }
+  }
+
+  Future<void> generateSong() async {
+    if (isProcessing) return;
+    setState(() => isProcessing = true);
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('${await _backendBaseUrl()}/api/generate-song'));
+      request.headers.addAll(await _apiHeaders());
+      request.fields.addAll({
+        'prompt': prompt.text.trim(),
+        'lyrics': lyrics.text.trim(),
+        'genre': genre,
+        'mood': mood,
+        'language': language,
+        'voice_type': voiceType,
+        'instrumental': instrumental.toString(),
+        'duration': '90',
+      });
+      final streamed = await request.send().timeout(const Duration(minutes: 16));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode != 200) {
+        String message = 'الخادم رد برمز ${response.statusCode}.';
+        try { message = (jsonDecode(response.body) as Map)['detail']?.toString() ?? message; } catch (_) {}
+        throw Exception(message);
+      }
+      if (response.bodyBytes.isEmpty || !response.headers['content-type'].toString().startsWith('audio/')) {
+        throw Exception('محرك الموسيقى لم يُرجع ملفًا صوتيًا صالحًا.');
+      }
+      final directory = await getApplicationDocumentsDirectory();
+      final output = File('${directory.path}/ai_song_${DateTime.now().millisecondsSinceEpoch}.mp3');
+      await output.writeAsBytes(response.bodyBytes, flush: true);
+      await _saveDraftRecord(generatedAudioPath: output.path, generated: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم توليد الأغنية وحفظ ملف MP3 في أعمالي.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر توليد الأغنية؛ تم حفظ المشروع كمسودة. السبب: $error')));
+      await _saveDraftRecord();
+    } finally {
+      if (mounted) setState(() => isProcessing = false);
+    }
+  }
+
   Future<void> convertVoice() async {
     if (audio == null || isProcessing) return;
     setState(() => isProcessing = true);
@@ -1069,7 +1182,14 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         const SizedBox(height: 12),
         _audioTile(),
         CheckboxListTile(value: consent, onChanged: (v) => setState(() => consent = v ?? false), title: const Text('أؤكد أن لدي موافقة صاحب الصوت أو أن الصوت صوتي.'), subtitle: const Text('لا تستخدم تسجيلات أشخاص دون إذنهم.'), controlAffinity: ListTileControlAffinity.leading),
-        TextField(controller: lyrics, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'النص الذي تريد أن يقرأه الصوت', border: OutlineInputBorder())),
+        DropdownButtonFormField<String>(
+          initialValue: cloneLanguage,
+          decoration: const InputDecoration(labelText: 'لغة النطق', border: OutlineInputBorder()),
+          items: const [DropdownMenuItem(value: 'ar', child: Text('العربية المصرية')), DropdownMenuItem(value: 'en', child: Text('الإنجليزية'))],
+          onChanged: (v) => setState(() => cloneLanguage = v ?? cloneLanguage),
+        ),
+        const SizedBox(height: 12),
+        TextField(controller: lyrics, maxLength: 300, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'النص الذي تريد أن يقرأه الصوت (حتى 300 حرف)', border: OutlineInputBorder())),
       ] else if (change) ...[
         _audioTile(), const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: voiceType, decoration: const InputDecoration(labelText: 'نوع الصوت البديل', border: OutlineInputBorder()), items: const ['رجل','امرأة','طفل'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => voiceType = v ?? voiceType)),
@@ -1108,7 +1228,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       const SizedBox(height: 20), FilledButton.icon(
         onPressed: isProcessing ? null : prepare,
         icon: isProcessing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(change ? Icons.graphic_eq : Icons.save_alt),
-        label: Text(isProcessing ? 'جارٍ تحويل الصوت...' : clone ? 'حفظ إعدادات نموذج الصوت' : change ? 'تحويل الصوت وحفظ MP3' : 'حفظ مشروع الأغنية'),
+        label: Text(isProcessing ? (change ? 'جارٍ تحويل الصوت...' : 'جارٍ التوليد...') : clone ? 'استنساخ الصوت وحفظ WAV' : change ? 'تحويل الصوت وحفظ MP3' : 'توليد الأغنية وحفظ MP3'),
       ),
       if (change) const Padding(padding: EdgeInsets.only(top: 10), child: Text('تأثيرات طبقة الصوت ومعادل EQ فقط؛ لا تغيّر اللهجة المنطوقة ولا تستنسخ هوية صوت شخص.', textAlign: TextAlign.center)),
       if (changedVoice != null) Card(child: ListTile(leading: const Icon(Icons.audio_file), title: const Text('تم حفظ الصوت المحوّل'), subtitle: Text(changedVoice!.path), trailing: const Icon(Icons.check_circle))),
@@ -1193,6 +1313,8 @@ class _MyWorksPageState extends State<MyWorksPage> {
                 name.startsWith('enhanced_') ||
                 name.startsWith('faceswap_video_') ||
                 name.startsWith('changed_voice_') ||
+                name.startsWith('cloned_voice_') ||
+                name.startsWith('ai_song_') ||
                 name.startsWith('project_');
           })
           .toList()
@@ -1213,6 +1335,8 @@ class _MyWorksPageState extends State<MyWorksPage> {
     final name = file.uri.pathSegments.last;
     if (name.startsWith('faceswap_video_')) return 'فيديو بعد تبديل الوجه';
     if (name.startsWith('changed_voice_')) return 'صوت بعد تغيير الطبقة';
+    if (name.startsWith('cloned_voice_')) return 'صوت مستنسخ بالذكاء الاصطناعي';
+    if (name.startsWith('ai_song_')) return 'أغنية مولدة بالذكاء الاصطناعي';
     if (name.startsWith('project_')) return 'مسودة مشروع صوتي';
     return name.startsWith('faceswap_') ? 'نتيجة تبديل وجه' : 'صورة محسّنة';
   }
@@ -1256,12 +1380,12 @@ class _MyWorksPageState extends State<MyWorksPage> {
                     ? _SavedVideoPreview(file: file)
                     : file.path.endsWith('.json')
                         ? _SavedDraftPreview(file: file)
-                        : file.path.endsWith('.mp3')
+                        : (file.path.endsWith('.mp3') || file.path.endsWith('.wav'))
                         ? Column(mainAxisSize: MainAxisSize.min, children: [
                             const Icon(Icons.audio_file, size: 64),
                             const SizedBox(height: 8),
                             Text(file.uri.pathSegments.last, textAlign: TextAlign.center),
-                            const Text('ملف صوت MP3 محفوظ وجاهز للمشاركة أو الحفظ في مكان آخر.'),
+                            Text(file.path.endsWith('.wav') ? 'ملف صوت WAV محفوظ وجاهز للمشاركة أو الحفظ في مكان آخر.' : 'ملف صوت MP3 محفوظ وجاهز للمشاركة أو الحفظ في مكان آخر.'),
                           ])
                         : InteractiveViewer(child: Image.file(file, fit: BoxFit.contain)),
               ),

@@ -21,7 +21,7 @@ class MohtarifAI extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'المحترف في AI',
+      title: 'استوديو الذكاء الاصطناعي',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF10121D),
@@ -154,7 +154,7 @@ class HomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'المحترف في AI',
+                    'استوديو الذكاء الاصطناعي',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,

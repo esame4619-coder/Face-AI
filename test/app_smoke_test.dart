@@ -16,7 +16,11 @@ void main() {
   testWidgets('voice cloning screen can be opened', (tester) async {
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('استنساخ الأصوات');
-    await tester.ensureVisible(tile);
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('حفظ إعدادات نموذج الصوت'), findsOneWidget);
@@ -26,7 +30,11 @@ void main() {
   testWidgets('song studio exposes project preparation controls', (tester) async {
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('صناعة الأغاني');
-    await tester.ensureVisible(tile);
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('اسم الأغنية (اختياري)'), findsOneWidget);
@@ -44,7 +52,11 @@ void main() {
   testWidgets('voice changer exposes the three voice categories', (tester) async {
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('تغيير الأصوات');
-    await tester.ensureVisible(tile);
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('نوع الصوت البديل'), findsOneWidget);

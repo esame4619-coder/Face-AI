@@ -1537,7 +1537,7 @@ class _MyWorksPageState extends State<MyWorksPage> {
                       const SizedBox(height: 15),
                       const Text('لسه مفيش أعمال محفوظة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      const Text('نتائج تبديل الوجوه وتحسين الصور هتظهر هنا.', style: TextStyle(color: Colors.white54)),
+                      const Text('نتائج الصور والفيديوهات والملفات الصوتية ومسوداتك هتظهر هنا.', style: TextStyle(color: Colors.white54)),
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
                         onPressed: loadWorks,
@@ -1577,7 +1577,9 @@ class _MyWorksPageState extends State<MyWorksPage> {
                                   ? Container(width: double.infinity, color: const Color(0xFF111321), child: const Center(child: Icon(Icons.play_circle_fill, size: 64, color: Color(0xFF9B7BFA))))
                                   : file.path.toLowerCase().endsWith('.json')
                                     ? const Center(child: Icon(Icons.description_outlined, size: 64, color: Color(0xFF9B7BFA)))
-                                    : Image.file(file, width: double.infinity, fit: BoxFit.cover),
+                                    : (file.path.toLowerCase().endsWith('.mp3') || file.path.toLowerCase().endsWith('.wav'))
+                                      ? Container(width: double.infinity, color: const Color(0xFF111321), child: const Center(child: Icon(Icons.audio_file, size: 64, color: Color(0xFF9B7BFA))))
+                                      : Image.file(file, width: double.infinity, fit: BoxFit.cover),
                               ),
                               ListTile(
                                 dense: true,

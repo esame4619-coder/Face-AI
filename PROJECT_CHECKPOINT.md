@@ -177,3 +177,13 @@ Continue directly from this checkpoint. Do not ask the user to repeat project re
 - EDSR inference has not yet been run by the user in their Colab session; notebook now verifies it before exposing the tunnel.
 - User must still install APK 120 on the phone and run Colab notebook to activate the real FaceFusion + EDSR worker. No persistent free GPU workers exist.
 - AI voice cloning and sung-lyrics song generation remain unimplemented because a suitable model with a compatible commercial license and workable free inference path has not been integrated. UI marks them as coming soon rather than pretending they work.
+
+## App-only work batch — 2026-11-30
+- Kept scope on the Android app; no server/worker deployment changes in this batch.
+- Updated the home cards for voice cloning and AI song generation to state clearly that a connected processing engine is required; the previous generic "UI ready" label was ambiguous.
+- Added playback controls for saved MP3/WAV files in My Works using the existing video_player dependency: play/pause, seek bar, elapsed time and duration. Share/export remains available.
+- Added a widget smoke assertion for the two audio-engine requirement badges.
+- Android version bumped to 1.0.0+8.
+- Latest source commit: `0be9336c5ae57a2c5c08fbcf3d62180fe5429451`.
+- Android Build #144 run `46459631586`: Flutter analyze and widget tests passed; APK compilation is running. Do not call this build complete until APK build and artifact upload succeed, then verify the Publish APK Download workflow and release URL.
+

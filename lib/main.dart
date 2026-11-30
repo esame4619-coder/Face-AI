@@ -112,8 +112,8 @@ class HomePage extends StatelessWidget {
     },
     {
       'name': 'استنساخ الأصوات',
-      'description': 'تجهيز عينة الصوت وحفظ إعدادات النموذج',
-      'status': 'واجهة جاهزة',
+      'description': 'استنساخ صوت من عينة تملك إذن استخدامها',
+      'status': 'يتطلب محركًا متصلًا',
       'icon': Icons.record_voice_over,
       'color': Color(0xFF06B6D4),
       'type': 'voice',
@@ -127,8 +127,8 @@ class HomePage extends StatelessWidget {
     },
     {
       'name': 'صناعة الأغاني',
-      'description': 'كتابة الكلمات وتحديد اللون والإحساس وحفظ المشروع',
-      'status': 'واجهة جاهزة',
+      'description': 'توليد أغنية كاملة من وصفك وكلماتك',
+      'status': 'يتطلب محركًا متصلًا',
       'icon': Icons.music_note,
       'color': Color(0xFFF59E0B),
       'type': 'music',

@@ -1282,6 +1282,114 @@ class _SavedDraftPreview extends StatelessWidget {
   );
 }
 
+class _SavedAudioPreview extends StatefulWidget {
+  final File file;
+  const _SavedAudioPreview({required this.file});
+
+  @override
+  State<_SavedAudioPreview> createState() => _SavedAudioPreviewState();
+}
+
+class _SavedAudioPreviewState extends State<_SavedAudioPreview> {
+  late final VideoPlayerController controller;
+  late final Future<void> initialized;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.file(widget.file);
+    initialized = controller.initialize();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  String _time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: initialized,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          if (snapshot.hasError) {
+            return const Text('تعذر تشغيل الملف الصوتي على هذا الجهاز.');
+          }
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(),
+          );
+        }
+        return ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            final total = value.duration.inMilliseconds.toDouble();
+            final maximum = total > 0 ? total : 1.0;
+            final position = value.position.inMilliseconds
+                .toDouble()
+                .clamp(0.0, maximum);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.audio_file, size: 58),
+                const SizedBox(height: 8),
+                Text(widget.file.uri.pathSegments.last,
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                IconButton.filled(
+                  iconSize: 34,
+                  onPressed: () {
+                    if (value.isPlaying) {
+                      controller.pause();
+                    } else {
+                      if (value.position >= value.duration) {
+                        controller.seekTo(Duration.zero);
+                      }
+                      controller.play();
+                    }
+                  },
+                  icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
+                Slider(
+                  value: position,
+                  max: maximum,
+                  onChanged: (seconds) => controller.seekTo(
+                    Duration(milliseconds: seconds.round()),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_time(value.position),
+                        style: const TextStyle(fontSize: 12)),
+                    Text(_time(value.duration),
+                        style: const TextStyle(fontSize: 12)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.file.path.endsWith('.wav')
+                      ? 'ملف WAV محفوظ ويمكنك مشاركته أو حفظه خارج التطبيق.'
+                      : 'ملف MP3 محفوظ ويمكنك مشاركته أو حفظه خارج التطبيق.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 // صفحة أعمالي: تعرض النتائج المحفوظة محلياً على الهاتف
 
 class MyWorksPage extends StatefulWidget {
@@ -1382,12 +1490,7 @@ class _MyWorksPageState extends State<MyWorksPage> {
                     : file.path.endsWith('.json')
                         ? _SavedDraftPreview(file: file)
                         : (file.path.endsWith('.mp3') || file.path.endsWith('.wav'))
-                        ? Column(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.audio_file, size: 64),
-                            const SizedBox(height: 8),
-                            Text(file.uri.pathSegments.last, textAlign: TextAlign.center),
-                            Text(file.path.endsWith('.wav') ? 'ملف صوت WAV محفوظ وجاهز للمشاركة أو الحفظ في مكان آخر.' : 'ملف صوت MP3 محفوظ وجاهز للمشاركة أو الحفظ في مكان آخر.'),
-                          ])
+                        ? _SavedAudioPreview(file: file)
                         : InteractiveViewer(child: Image.file(file, fit: BoxFit.contain)),
               ),
               const SizedBox(height: 8),

@@ -20,6 +20,7 @@ void main() {
     expect(find.text('أدواتك الإبداعية'), findsOneWidget);
     expect(find.text('تبديل الوجوه'), findsOneWidget);
     expect(find.text('استوديو الفيديو'), findsOneWidget);
+    expect(find.text('يتطلب محركًا متصلًا'), findsNWidgets(2));
   });
 
   testWidgets('voice cloning screen can be opened', (tester) async {

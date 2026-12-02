@@ -323,3 +323,41 @@ def test_video_swap_dispatch_forwards_reference_selection_and_counts_one_job(mon
     assert captured["headers"]["Authorization"] == "Bearer video-key"
     assert captured["data"] == {"reference_frame_number": "123", "reference_face_position": "2"}
     assert worker_pool._used_today("worker-video") == 1
+
+
+def test_dispatch_enhance_rotates_and_counts_one_job(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "enhance.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "worker-a", "url": "https://worker-a.example", "api_key": "worker-secret", "daily_jobs": 3}
+    ]))
+    worker_pool._cursor = 0
+
+    class Response:
+        def __init__(self, status_code=200, content=b"", payload=None, headers=None):
+            self.status_code = status_code
+            self.is_success = 200 <= status_code < 300
+            self.content = content
+            self._payload = payload or {}
+            self.headers = headers or {}
+        def json(self): return self._payload
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def get(self, url, **kwargs):
+            assert kwargs["headers"]["Authorization"] == "Bearer worker-secret"
+            return Response(payload={"status": "online"})
+        async def post(self, url, **kwargs):
+            assert url == "https://worker-a.example/api/enhance"
+            assert kwargs["headers"]["Authorization"] == "Bearer worker-secret"
+            assert kwargs["files"]["image"][1] == b"source-image"
+            return Response(content=b"enhanced-image", headers={"X-Enhancement-Engine": "EDSR-x2"})
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **_kwargs: Client())
+    result, worker_name, engine = asyncio.run(worker_pool.dispatch_enhance(b"source-image"))
+    assert result == b"enhanced-image"
+    assert worker_name == "worker-a"
+    assert engine == "EDSR-x2"
+    assert worker_pool._used_today("worker-a") == 1

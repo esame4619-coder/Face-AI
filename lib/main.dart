@@ -961,7 +961,7 @@ class AudioStudioPage extends StatefulWidget {
 }
 class _AudioStudioPageState extends State<AudioStudioPage> {
   final name = TextEditingController(); final lyrics = TextEditingController(); final prompt = TextEditingController();
-  PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'رومانسي'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
+  PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'حزين'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
   bool get clone => widget.mode == 'voice'; bool get change => widget.mode == 'changevoice';
   Future<void> pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.custom, withData: true, allowedExtensions: ['wav','mp3','m4a','aac','ogg','flac']);
@@ -1773,45 +1773,53 @@ class _SettingsPageState extends State<SettingsPage> {
                 const Divider(),
                 const ListTile(leading: Icon(Icons.language), title: Text('اللغة'), subtitle: Text('العربية')),
                 const Divider(),
-                const Text('مدير المعالجة ومجموعة السيرفرات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                const Text('أدخل رابط خادم المدير بعد نشره. المدير يوزّع طلبات تبديل الوجوه على العمال المتاحين. احفظ مفتاح المدير إذا كان مفعّلاً. عند استخدام الهاتف لا تكتب localhost؛ أدخل رابط HTTPS الفعلي أو عنوان جهازك على نفس شبكة Wi‑Fi.', style: TextStyle(color: Colors.white60)),
-                const SizedBox(height: 12),
-                TextField(controller: controller, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: const InputDecoration(hintText: 'http://192.168.1.5:8000', border: OutlineInputBorder(), labelText: 'رابط مدير المعالجة')),
-                const SizedBox(height: 12),
-                TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح الوصول (اختياري إذا فعّله الخادم)', border: OutlineInputBorder())),
-                const SizedBox(height: 12),
-                SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: saveSettings, icon: const Icon(Icons.save), label: const Text('حفظ الإعدادات'))),
-                const SizedBox(height: 8),
-                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isTesting ? null : testConnection, icon: isTesting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering), label: const Text('اختبار الاتصال بالخادم'))),
-                const SizedBox(height: 8),
-                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingPool ? null : refreshPoolStatus, icon: isLoadingPool ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.hub_outlined), label: const Text('عرض حالة مجموعة السيرفرات'))),
-                const SizedBox(height: 8),
-                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingAudioEngines ? null : refreshAudioEngineStatus, icon: isLoadingAudioEngines ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.graphic_eq), label: const Text('فحص محركات الصوت والموسيقى'))),
-                if (audioEngineStatus != null) ...[
-                  const SizedBox(height: 12),
-                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const ExpansionTile(
+                  leading: Icon(Icons.cloud_sync_outlined),
+                  title: Text('ربط المعالجة الذكية (لاحقًا)'),
+                  subtitle: Text('نجهّز التطبيق أولًا؛ لن نربط الخوادم في هذه المرحلة.'),
+                  childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    const Text('إعدادات الربط محفوظة هنا للمرحلة التالية. اتركها كما هي الآن؛ سنربط مدير المعالجة ومحركات الصوت مرة واحدة بعد اكتمال التطبيق.'),
+                    const SizedBox(height: 12),
+                    const Text('أدخل رابط خادم المدير بعد نشره. المدير يوزّع طلبات تبديل الوجوه على العمال المتاحين. احفظ مفتاح المدير إذا كان مفعّلاً. عند استخدام الهاتف لا تكتب localhost؛ أدخل رابط HTTPS الفعلي أو عنوان جهازك على نفس شبكة Wi‑Fi.', style: TextStyle(color: Colors.white60)),
+                    const SizedBox(height: 12),
+                    TextField(controller: controller, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: const InputDecoration(hintText: 'http://192.168.1.5:8000', border: OutlineInputBorder(), labelText: 'رابط مدير المعالجة')),
+                    const SizedBox(height: 12),
+                    TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح الوصول (اختياري إذا فعّله الخادم)', border: OutlineInputBorder())),
+                    const SizedBox(height: 12),
+                    SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: saveSettings, icon: const Icon(Icons.save), label: const Text('حفظ الإعدادات'))),
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isTesting ? null : testConnection, icon: isTesting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering), label: const Text('اختبار الاتصال بالخادم'))),
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingPool ? null : refreshPoolStatus, icon: isLoadingPool ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.hub_outlined), label: const Text('عرض حالة مجموعة السيرفرات'))),
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingAudioEngines ? null : refreshAudioEngineStatus, icon: isLoadingAudioEngines ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.graphic_eq), label: const Text('فحص محركات الصوت والموسيقى'))),
+                    if (audioEngineStatus != null) ...[
+                    const SizedBox(height: 12),
+                    Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('محركات الصوت والموسيقى', style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(audioEngineStatus!['voice_clone']?['configured'] == true ? Icons.check_circle : Icons.info_outline, color: audioEngineStatus!['voice_clone']?['configured'] == true ? Colors.green : Colors.amber), title: const Text('استنساخ الصوت — Chatterbox'), subtitle: Text(audioEngineStatus!['voice_clone']?['configured'] == true ? 'عنوان المحرك مضبوط على الخادم' : 'لم يتم ربط عامل استنساخ الصوت بعد')),
                     ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(audioEngineStatus!['music_generation']?['configured'] == true ? Icons.check_circle : Icons.info_outline, color: audioEngineStatus!['music_generation']?['configured'] == true ? Colors.green : Colors.amber), title: const Text('توليد الأغاني — ACE-Step'), subtitle: Text(audioEngineStatus!['music_generation']?['configured'] == true ? 'عنوان المحرك مضبوط على الخادم' : 'لم يتم ربط خادم توليد الأغاني بعد')),
                     const Text('الفحص يوضح إعداد العناوين فقط، ولا يضمن أن GPU أو النموذج يعملان الآن.', style: TextStyle(color: Colors.white60, fontSize: 12)),
-                  ]))),
-                ],
-                if (poolStatus != null) ...[
-                  const SizedBox(height: 12),
-                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ]))),
+                    ],
+                    if (poolStatus != null) ...[
+                    const SizedBox(height: 12),
+                    Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('السيرفرات المسجلة: ${poolStatus!['configured'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     ...((poolStatus!['workers'] as List<dynamic>? ?? []).map((item) {
-                      final worker = item as Map<String, dynamic>;
-                      final online = worker['online'] == true;
-                      final quota = worker['daily_jobs_limit'];
-                      final used = worker['jobs_used_today'] ?? 0;
-                      return ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(online ? Icons.check_circle : Icons.error, color: online ? Colors.green : Colors.red), title: Text('${worker['name'] ?? 'Worker'}'), subtitle: Text(online ? 'متصل • استُخدم اليوم $used${quota == null ? '' : ' من $quota'}' : 'غير متصل'));
+                    final worker = item as Map<String, dynamic>;
+                    final online = worker['online'] == true;
+                    final quota = worker['daily_jobs_limit'];
+                    final used = worker['jobs_used_today'] ?? 0;
+                    return ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(online ? Icons.check_circle : Icons.error, color: online ? Colors.green : Colors.red), title: Text('${worker['name'] ?? 'Worker'}'), subtitle: Text(online ? 'متصل • استُخدم اليوم $used${quota == null ? '' : ' من $quota'}' : 'غير متصل'));
                     })),
-                  ]))),
-                ],
+                    ]))),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 24),
                 const Divider(),
                 const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('استوديو الذكاء الاصطناعي')),

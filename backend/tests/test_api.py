@@ -575,7 +575,9 @@ def test_audio_engine_status_probes_configured_workers_without_leaking_secrets(m
     assert payload["voice_clone"]["online"] is True
     assert payload["voice_clone"]["model_loaded"] is True
     assert payload["voice_clone"]["device"] == "cuda"
-    assert payload["music_generation"] == {"configured": True, "online": False}
+    assert payload["music_generation"]["configured"] is True
+    assert payload["music_generation"]["online"] is False
+    assert payload["music_generation"]["engine"] is None
     assert "voice-secret" not in response.text
     assert "music-secret" not in response.text
 

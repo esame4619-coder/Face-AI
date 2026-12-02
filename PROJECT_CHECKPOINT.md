@@ -198,3 +198,17 @@ Continue directly from this checkpoint. Do not ask the user to repeat project re
 - Public APK release: https://github.com/esame4619-coder/Face-AI/releases/download/apk-build-46777127295/app-release.apk
 - APK size: 54,299,358 bytes. Build artifact digest: `sha256:3324425ff584abc9e64a065e397276c52828dbb23ae268e01b362d2c46970355` (digest is for the Actions artifact archive).
 - Important scope distinction: the app package and six tool screens/client integrations are prepared; actual AI processing still depends on the server/worker connections intentionally postponed until the next phase. Do not claim live AI inference is working until those workers are connected and tested.
+
+
+## Server integration phase — 2026-12-02
+- User confirmed installation and launch of APK build 156, then requested server connection work. Agreed order: connect processing servers only after the app was installed and ready.
+- Added a unified Colab manager gateway: `deploy/AI-Studio-Manager-Colab.ipynb`. It configures 1–10 FaceFusion workers (each with its own HTTPS URL, secret, and local daily attempt cap), optional Chatterbox and ACE-Step worker URLs/secrets, starts the lightweight FastAPI manager, verifies worker health, and exposes one Cloudflare HTTPS URL for the Android app.
+- Clarified `deploy/Face-AI-Colab-Temporary-Server.ipynb` as a FaceFusion worker, not the app's manager endpoint.
+- Fixed Cloudflare Quick Tunnel URL regexes in the FaceFusion, Chatterbox, ACE-Step, and Manager Colab notebooks.
+- Updated README with the intended deployment sequence and free-tier caveats.
+- Backend `/api/audio-engines/status` now actively probes configured Chatterbox and ACE-Step `/health` endpoints and returns configured/online/model/device status without exposing secrets.
+- Android Settings now presents server linking as the current phase, explains the single manager URL, and displays live audio worker availability rather than merely configured URLs.
+- Backend API Tests run `46780181317`: SUCCESS after 71 tests; Manager Docker Build Check run `46780181246`: SUCCESS.
+- Android Build run `46780119566` is building the updated settings UI from commit `2933fc7bb749739254107ab8ea20349baa6d4eb1`; poll and publish the APK before asking the user to install the update.
+- No Colab compute sessions or worker URLs have been provisioned yet. This environment cannot start sessions inside the user's Google account. The user must run the prepared Colab notebooks in their account and enter the generated URLs/secrets privately in the Manager notebook. Do not claim any worker is online until the gateway reports it healthy.
+- Free Colab GPU sessions are temporary and not guaranteed. Ten workers / seventy daily jobs remain an aspiration, not a promise. Do not bypass provider limits or ask the user to share secrets in chat.

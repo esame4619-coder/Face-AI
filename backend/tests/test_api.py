@@ -52,6 +52,34 @@ def test_enhance_rejects_non_image():
     assert response.status_code == 400
 
 
+
+def test_enhance_dispatches_to_worker_pool_when_configured(monkeypatch):
+    monkeypatch.setenv("WORKERS_JSON", '[{"name":"worker-a","url":"https://worker.example"}]')
+    async def fake_dispatch(data):
+        assert Image.open(BytesIO(data)).format == "PNG"
+        return make_png(), "worker-a", "EDSR-x2"
+    monkeypatch.setattr(main, "dispatch_enhance", fake_dispatch)
+    response = client.post(
+        "/api/enhance",
+        files={"image": ("input.png", make_png(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert response.headers["X-Worker-Name"] == "worker-a"
+    assert response.headers["X-Enhancement-Engine"] == "EDSR-x2"
+
+
+def test_enhance_reports_unavailable_worker_pool(monkeypatch):
+    monkeypatch.setenv("WORKERS_JSON", '[{"name":"worker-a","url":"https://worker.example"}]')
+    async def fail_dispatch(_data):
+        raise RuntimeError("worker offline")
+    monkeypatch.setattr(main, "dispatch_enhance", fail_dispatch)
+    response = client.post(
+        "/api/enhance",
+        files={"image": ("input.png", make_png(), "image/png")},
+    )
+    assert response.status_code == 503
+
+
 def test_faceswap_returns_service_unavailable_without_engine(monkeypatch):
     monkeypatch.setattr(main.face_swap_engine, "is_available", lambda: False)
     png = make_png()

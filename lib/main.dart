@@ -1494,7 +1494,7 @@ class _MyWorksPageState extends State<MyWorksPage> {
                         : InteractiveViewer(child: Image.file(file, fit: BoxFit.contain)),
               ),
               const SizedBox(height: 8),
-              if (file.path.endsWith('.mp3') || file.path.endsWith('.wav') || file.path.endsWith('.mp4'))
+              if (!file.path.endsWith('.json'))
                 FilledButton.icon(
                   onPressed: () async {
                     await Share.shareXFiles([XFile(file.path)], text: titleFor(file));

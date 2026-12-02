@@ -1773,7 +1773,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 const Divider(),
                 const ListTile(leading: Icon(Icons.language), title: Text('اللغة'), subtitle: Text('العربية')),
                 const Divider(),
-                const ExpansionTile(
+                ExpansionTile(
                   leading: Icon(Icons.cloud_sync_outlined),
                   title: Text('ربط المعالجة الذكية (لاحقًا)'),
                   subtitle: Text('نجهّز التطبيق أولًا؛ لن نربط الخوادم في هذه المرحلة.'),

@@ -14,7 +14,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from engine import face_swap_engine
 from enhance_engine import is_available as ai_enhance_available, enhance as ai_enhance
-from worker_pool import dispatch_faceswap, dispatch_video_faceswap, dispatch_video_face_detection, pool_status
+from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status
 
 
 app = FastAPI(
@@ -99,6 +99,21 @@ async def validate_image(file: UploadFile):
 async def enhance_image(image: UploadFile = File(...), _auth: None = Depends(verify_api_key)):
     """Use EDSR x2 super-resolution when installed; otherwise safe Pillow enhancement."""
     data = await validate_image(image)
+    if os.getenv("WORKERS_JSON", "").strip():
+        try:
+            result, worker_name, engine_name = await dispatch_enhance(data)
+            return Response(
+                content=result,
+                media_type="image/png",
+                headers={
+                    "Content-Disposition": "attachment; filename=enhanced.png",
+                    "X-Enhancement-Engine": engine_name,
+                    "X-Worker-Name": worker_name,
+                },
+            )
+        except Exception:
+            logger.exception("Remote image enhancement failed")
+            raise HTTPException(503, "تعذر الوصول إلى عمال تحسين الصور حاليًا.") from None
     if ai_enhance_available():
         try:
             result = await asyncio.to_thread(ai_enhance, data)

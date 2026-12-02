@@ -215,3 +215,7 @@ Continue directly from this checkpoint. Do not ask the user to repeat project re
 
 - Added `dispatch_enhance` to the worker pool. With remote FaceFusion workers configured, photo enhancement is now routed through the pool, rotates/fails over across healthy workers, and consumes one daily attempt. The response reports worker and actual engine (EDSR-x2 or Pillow fallback). API and worker-pool tests cover success, quota, and worker-unavailable behavior.
 - Backend API Tests run `46780820899`: SUCCESS after the enhancement dispatch change. The next backend run after the final added tests is `46780840085` and must be polled; Manager Docker Build Check run `46780840568` is also pending.
+
+- Android Settings update build `46780119566`: SUCCESS; Flutter analyze and all widget tests passed. Published release `Face AI APK build 158`: https://github.com/esame4619-coder/Face-AI/releases/download/apk-build-46780119566/app-release.apk (APK 54,299,358 bytes). This updates the settings wording and audio worker live-status display; user should install this build before entering the manager URL.
+- Final Backend API Tests run `46780840085`: SUCCESS; final Manager Docker Build Check run `46780840568`: SUCCESS. Image enhancement is now dispatched through the worker pool and tested.
+- Current repository checkpoint commit after documentation: `5950ebf029c86eddb4a8ea166d294f354a7e4b83`.

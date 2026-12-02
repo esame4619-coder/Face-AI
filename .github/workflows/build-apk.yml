@@ -92,16 +92,31 @@ jobs:
               )
           import re
           content = re.sub(
-              r'<application\b([^>]*)>',
+              r'<application\\b([^>]*)>',
               lambda match: '<application' + re.sub(
-                  r'\s+android:label="[^"]*"',
+                  r'\\s+android:(?:label|icon)="[^"]*"',
                   '',
                   match.group(1),
-              ) + ' android:label="استوديو الذكاء الاصطناعي">',
+              ) + ' android:label="استوديو الذكاء الاصطناعي" android:icon="@drawable/ic_launcher">',
               content,
               count=1,
           )
           manifest.write_text(content)
+
+          # A simple branded vector launcher icon (dark studio tile + AI sparkle).
+          icon = Path("android/app/src/main/res/drawable/ic_launcher.xml")
+          icon.parent.mkdir(parents=True, exist_ok=True)
+          icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#17152B" android:pathData="M54,4 A50,50 0,1 0 54,104 A50,50 0,1 0 54,4 Z" />
+              <path android:fillColor="#B69CFF" android:pathData="M54,17 L62,43 L88,54 L62,65 L54,91 L46,65 L20,54 L46,43 Z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M80,18 L83,28 L93,31 L83,34 L80,44 L77,34 L67,31 L77,28 Z" />
+          </vector>
+          """)
           PY
 
       - name: Get Dependencies

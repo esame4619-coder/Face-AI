@@ -35,13 +35,37 @@ def _auth_headers(name: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
+async def _probe_audio_engine(url_name: str, key_name: str) -> dict:
+    """Probe an optional remote audio worker without exposing its URL or secret."""
+    base_url = os.getenv(url_name, "").strip().rstrip("/")
+    if not base_url:
+        return {"configured": False, "online": False}
+    headers = _auth_headers(key_name)
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.get(base_url + "/health", headers=headers)
+            if not response.is_success:
+                return {"configured": True, "online": False}
+            payload = response.json()
+            return {
+                "configured": True,
+                "online": payload.get("status") == "online",
+                "engine": payload.get("engine") or payload.get("engine_name"),
+                "model_loaded": payload.get("model_loaded"),
+                "device": payload.get("device"),
+            }
+    except Exception:
+        return {"configured": True, "online": False}
+
+
 @router.get("/api/audio-engines/status")
 async def audio_engines_status():
-    """Report configured URLs without exposing secrets or claiming workers are online."""
-    return {
-        "voice_clone": {"configured": bool(os.getenv("CHATTERBOX_URL", "").strip())},
-        "music_generation": {"configured": bool(os.getenv("ACESTEP_URL", "").strip())},
-    }
+    """Report configured and currently reachable audio workers without exposing secrets."""
+    voice, music = await asyncio.gather(
+        _probe_audio_engine("CHATTERBOX_URL", "CHATTERBOX_API_KEY"),
+        _probe_audio_engine("ACESTEP_URL", "ACESTEP_API_KEY"),
+    )
+    return {"voice_clone": voice, "music_generation": music}
 
 
 @router.post("/api/voice-clone")

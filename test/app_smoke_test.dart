@@ -78,7 +78,7 @@ void main() {
     expect(find.text('نوع الصوت البديل'), findsOneWidget);
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
-  testWidgets('server connection controls stay deferred until app setup is complete', (tester) async {
+  testWidgets('server connection controls are available for the server-linking phase', (tester) async {
     // Keep the settings test independent of Android/iOS preference channels.
     SharedPreferences.setMockInitialValues({});
     useLargeViewport(tester);
@@ -86,13 +86,13 @@ void main() {
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ربط المعالجة الذكية (لاحقًا)'), findsOneWidget);
+    expect(find.text('ربط المعالجة الذكية'), findsOneWidget);
     expect(find.text('رابط مدير المعالجة'), findsNothing);
 
-    await tester.tap(find.text('ربط المعالجة الذكية (لاحقًا)'));
+    await tester.tap(find.text('ربط المعالجة الذكية'));
     await tester.pumpAndSettle();
     expect(find.text('رابط مدير المعالجة'), findsOneWidget);
-    expect(find.textContaining('لن نربط الخوادم في هذه المرحلة'), findsOneWidget);
+    expect(find.textContaining('بوابة المدير مرة واحدة'), findsOneWidget);
   });
 
 }

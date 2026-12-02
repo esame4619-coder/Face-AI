@@ -537,9 +537,47 @@ def test_audio_engine_status_does_not_claim_unconfigured_engines_are_online(monk
     response = client.get("/api/audio-engines/status")
     assert response.status_code == 200
     assert response.json() == {
-        "voice_clone": {"configured": False},
-        "music_generation": {"configured": False},
+        "voice_clone": {"configured": False, "online": False},
+        "music_generation": {"configured": False, "online": False},
     }
+
+
+
+def test_audio_engine_status_probes_configured_workers_without_leaking_secrets(monkeypatch):
+    import audio_engines
+
+    class FakeResponse:
+        is_success = True
+        def __init__(self, payload): self._payload = payload
+        def json(self): return self._payload
+
+    class FakeClient:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def get(self, url, **kwargs):
+            if url == "https://voice.example/health":
+                assert kwargs["headers"]["Authorization"] == "Bearer voice-secret"
+                return FakeResponse({"status": "online", "engine": "Chatterbox-Multilingual", "model_loaded": True, "device": "cuda"})
+            if url == "https://music.example/health":
+                assert kwargs["headers"]["Authorization"] == "Bearer music-secret"
+                return FakeResponse({"status": "offline"})
+            raise AssertionError(url)
+
+    monkeypatch.setenv("CHATTERBOX_URL", "https://voice.example")
+    monkeypatch.setenv("CHATTERBOX_API_KEY", "voice-secret")
+    monkeypatch.setenv("ACESTEP_URL", "https://music.example")
+    monkeypatch.setenv("ACESTEP_API_KEY", "music-secret")
+    monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    response = client.get("/api/audio-engines/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["voice_clone"]["configured"] is True
+    assert payload["voice_clone"]["online"] is True
+    assert payload["voice_clone"]["model_loaded"] is True
+    assert payload["voice_clone"]["device"] == "cuda"
+    assert payload["music_generation"] == {"configured": True, "online": False}
+    assert "voice-secret" not in response.text
+    assert "music-secret" not in response.text
 
 
 def test_voice_clone_requires_configured_chatterbox_worker(monkeypatch):

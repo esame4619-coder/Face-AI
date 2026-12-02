@@ -187,3 +187,14 @@ Continue directly from this checkpoint. Do not ask the user to repeat project re
 - Latest source commit: `0be9336c5ae57a2c5c08fbcf3d62180fe5429451`.
 - Android Build #144 run `46459631586`: Flutter analyze and widget tests passed; APK compilation is running. Do not call this build complete until APK build and artifact upload succeed, then verify the Publish APK Download workflow and release URL.
 
+
+
+## App packaging checkpoint — 2026-12-02
+- User requested app-first scope: complete and package the Android app before connecting any processing servers. Server connection controls remain available but collapsed under "ربط المعالجة الذكية (لاحقًا)" with clear wording that connection is deferred.
+- Flutter app version: `1.0.0+10`.
+- App UI refinements: server settings are deferred/collapsed; AI song mood defaults to "حزين" and includes حزين، شجن، عتاب، ألم، صحوة بعد الوجع, plus مهرجانات as a genre; My Works can share image results as well as audio/video; Android launcher icon is branded with the AI Studio sparkle.
+- Added widget coverage for deferred server settings. Flutter analyze passed and all 5 widget tests passed.
+- Android Build run `46777127295`: SUCCESS on commit `de492193b485b1a935b0a2bf1adf9cc8eeab8881`; release artifact uploaded successfully.
+- Public APK release: https://github.com/esame4619-coder/Face-AI/releases/download/apk-build-46777127295/app-release.apk
+- APK size: 54,299,358 bytes. Build artifact digest: `sha256:3324425ff584abc9e64a065e397276c52828dbb23ae268e01b362d2c46970355` (digest is for the Actions artifact archive).
+- Important scope distinction: the app package and six tool screens/client integrations are prepared; actual AI processing still depends on the server/worker connections intentionally postponed until the next phase. Do not claim live AI inference is working until those workers are connected and tested.

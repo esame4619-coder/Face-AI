@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:face_ai/main.dart';
 
 void main() {
@@ -78,6 +79,7 @@ void main() {
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
   testWidgets('server connection controls stay deferred until app setup is complete', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());
     await tester.tap(find.text('الإعدادات'));

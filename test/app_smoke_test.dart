@@ -77,4 +77,19 @@ void main() {
     expect(find.text('نوع الصوت البديل'), findsOneWidget);
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
+  testWidgets('server connection controls stay deferred until app setup is complete', (tester) async {
+    useLargeViewport(tester);
+    await tester.pumpWidget(const MohtarifAI());
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ربط المعالجة الذكية (لاحقًا)'), findsOneWidget);
+    expect(find.text('رابط مدير المعالجة'), findsNothing);
+
+    await tester.tap(find.text('ربط المعالجة الذكية (لاحقًا)'));
+    await tester.pumpAndSettle();
+    expect(find.text('رابط مدير المعالجة'), findsOneWidget);
+    expect(find.textContaining('لن نربط الخوادم في هذه المرحلة'), findsOneWidget);
+  });
+
 }

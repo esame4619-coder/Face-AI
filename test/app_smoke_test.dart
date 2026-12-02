@@ -79,6 +79,7 @@ void main() {
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
   testWidgets('server connection controls stay deferred until app setup is complete', (tester) async {
+    // Keep the settings test independent of Android/iOS preference channels.
     SharedPreferences.setMockInitialValues({});
     useLargeViewport(tester);
     await tester.pumpWidget(const MohtarifAI());

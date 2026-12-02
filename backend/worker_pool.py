@@ -229,6 +229,47 @@ async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
             raise RuntimeError("No worker could process this request. " + detail)
 
 
+async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
+    """Dispatch one enhancement job to a healthy worker with its EDSR/Pillow engine."""
+    global _cursor
+    workers = _workers()
+    if not workers:
+        raise RuntimeError("No remote workers are configured")
+    active, warming, sleeping, invalid = scheduled_workers(workers)
+    async with _dispatch_slots:
+        async with httpx.AsyncClient(timeout=900.0) as client:
+            if not active:
+                raise RuntimeError("No workers are inside an active rotation window")
+            async with _selection_lock:
+                start = _cursor % len(active)
+                _cursor = (_cursor + 1) % len(active)
+            ordered = active[start:] + active[:start]
+            errors = []
+            for worker in ordered[:_MAX_FAILOVER]:
+                headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
+                try:
+                    health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
+                    if not health.is_success or health.json().get("status") != "online":
+                        errors.append(f"{worker['name']}: unhealthy")
+                        continue
+                    reserved = await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"])
+                    if not reserved:
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    response = await client.post(
+                        worker["url"] + "/api/enhance",
+                        files={"image": ("image.png", image, "image/png")},
+                        headers=headers,
+                    )
+                    if response.is_success and response.content:
+                        engine = response.headers.get("X-Enhancement-Engine", "unknown")
+                        return response.content, worker["name"], engine
+                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                except Exception as exc:
+                    errors.append(f"{worker['name']}: {type(exc).__name__}")
+            raise RuntimeError("No worker could enhance this image. " + "; ".join(errors[-3:]))
+
+
 async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_frame_number: int = 0, reference_face_position: int = 0) -> tuple[bytes, str]:
     """Dispatch one video face-swap job through the same quota and rotation pool."""
     global _cursor

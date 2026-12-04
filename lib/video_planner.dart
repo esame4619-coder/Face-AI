@@ -46,8 +46,52 @@ class _VideoPlannerPageState extends State<VideoPlannerPage> {
     final f=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
     if(f==null||f.files.single.bytes==null)return;
     try {
-      final p=jsonDecode(utf8.decode(f.files.single.bytes!));
-      if(p is! Map<String,dynamic>||p['schemaVersion']!=1||p['scenes'] is! List)throw const FormatException('ملف غير مدعوم');
+      final bytes=f.files.single.bytes!;
+      if(bytes.length > 2 * 1024 * 1024) {
+        throw const FormatException('حجم ملف المشروع أكبر من 2 ميجابايت');
+      }
+      final decoded=jsonDecode(utf8.decode(bytes));
+      if(decoded is! Map<String,dynamic> ||
+          decoded['schemaVersion'] != 1 ||
+          decoded['scenes'] is! List ||
+          decoded['idea'] is! Map ||
+          decoded['continuity'] is! Map) {
+        throw const FormatException('ملف غير مدعوم أو بياناته غير مكتملة');
+      }
+      final rawScenes=decoded['scenes'] as List;
+      if(rawScenes.length > 100 || rawScenes.any((s) => s is! Map)) {
+        throw const FormatException('قائمة المشاهد غير صالحة أو تتجاوز 100 مشهد');
+      }
+      final p=<String,dynamic>{
+        'schemaVersion': 1,
+        'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        'name': (decoded['name'] is String && (decoded['name'] as String).trim().isNotEmpty)
+            ? (decoded['name'] as String).trim().substring(0, (decoded['name'] as String).trim().length.clamp(0, 120))
+            : 'مشروع مستورد',
+        'createdAt': DateTime.now().toIso8601String(),
+        'updatedAt': DateTime.now().toIso8601String(),
+        'platform': ['Reels / Shorts / TikTok','YouTube','فيديو أفقي','أخرى'].contains(decoded['platform'])
+            ? decoded['platform'] : 'Reels / Shorts / TikTok',
+        'aspectRatio': ['9:16','16:9','1:1'].contains(decoded['aspectRatio'])
+            ? decoded['aspectRatio'] : '9:16',
+        'targetAudience': decoded['targetAudience'] is String ? decoded['targetAudience'] : '',
+        'idea': <String,dynamic>{for(final k in ['topic','message','title','hook','retention','cta'])
+          k: decoded['idea'][k] is String ? decoded['idea'][k] : ''},
+        'continuity': <String,dynamic>{for(final k in ['character','appearance','clothing','location','palette','style'])
+          k: decoded['continuity'][k] is String ? decoded['continuity'][k] : ''},
+        'scenes': <Map<String,dynamic>>[
+          for(var i=0;i<rawScenes.length;i++)
+            <String,dynamic>{
+              for(final k in ['title','goal','visual','shot','camera','lighting','motion','imagePrompt','voiceover','screenText'])
+                k: rawScenes[i][k] is String ? rawScenes[i][k] : '',
+              'id': DateTime.now().microsecondsSinceEpoch.toString() + '_$i',
+              'duration': rawScenes[i]['duration'] is num
+                  ? (rawScenes[i]['duration'] as num).toInt().clamp(1,60) : 6,
+            }
+        ],
+        'timeline': <Map<String,dynamic>>[],
+        'assets': <Map<String,dynamic>>[],
+      };
       await save(p); await load();
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم استيراد المشروع')));
     } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر الاستيراد: '+e.toString())));}

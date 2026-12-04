@@ -35,10 +35,6 @@ class ShortsEngineValidationTests(unittest.TestCase):
             render_slideshow([png_bytes()] * 31)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_rejects_images_with_excessive_pixel_dimensions(self):
         import shorts_engine
         original_limit = shorts_engine.MAX_IMAGE_PIXELS
@@ -48,3 +44,8 @@ if __name__ == "__main__":
                 render_slideshow([png_bytes()])
         finally:
             shorts_engine.MAX_IMAGE_PIXELS = original_limit
+
+
+
+if __name__ == "__main__":
+    unittest.main()

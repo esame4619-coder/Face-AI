@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:face_ai/main.dart';
 
@@ -80,6 +81,14 @@ void main() {
   });
   testWidgets('video planner opens from the main tools list', (tester) async {
     useLargeViewport(tester);
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => '/tmp/face_ai_test_documents',
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
     await tester.pumpWidget(const MohtarifAI());
     final tile = find.text('مساعد صناعة الفيديو');
     await tester.scrollUntilVisible(
@@ -88,10 +97,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(tile);
-    // The planner starts an asynchronous local-filesystem scan. Do not wait
-    // for settle here: its loading indicator is intentionally active until
-    // the platform path-provider future completes.
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
     expect(find.text('مشروع جديد'), findsOneWidget);
   });

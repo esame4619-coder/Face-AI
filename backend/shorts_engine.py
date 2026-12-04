@@ -66,8 +66,9 @@ def render_slideshow(
         root = Path(folder)
         input_paths: list[Path] = []
         for index, data in enumerate(images):
-            path = root / f"image_{index:02d}.img"
-            path.write_bytes(data)
+            path = root / f"image_{index:02d}.png"
+            with Image.open(BytesIO(data)) as opened:
+                opened.convert("RGB").save(path, format="PNG")
             input_paths.append(path)
 
         audio_path = None

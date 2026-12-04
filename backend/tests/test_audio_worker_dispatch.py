@@ -158,3 +158,43 @@ def test_voice_dispatch_returns_clear_error_when_all_workers_outside_rotation(mo
         asyncio.run(worker_pool.dispatch_chatterbox(
             b"reference", "ref.wav", "audio/wav", {"text": "hello", "language_id": "ar"}
         ))
+
+
+def test_ace_step_dynamic_dispatch_fails_over_to_next_music_worker(monkeypatch, tmp_path):
+    setup_workers(monkeypatch, tmp_path, [
+        ("song-a", "songs", "https://song-a.example"),
+        ("song-b", "songs", "https://song-b.example"),
+    ])
+    submitted_hosts = []
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs):
+            if url.endswith("/health"):
+                return FakeResponse(payload={"status": "online"})
+            return FakeResponse(content=b"music-from-b", headers={"content-type": "audio/mpeg"})
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                submitted_hosts.append(url)
+                if "song-a" in url:
+                    return FakeResponse(status=503)
+                return FakeResponse(payload={"data": {"task_id": "task-b"}})
+            return FakeResponse(payload={"data": [{
+                "status": 1, "result": json.dumps([{"file": "/audio/result.mp3"}])
+            }]})
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    monkeypatch.setattr(worker_pool.asyncio, "sleep", no_sleep)
+    audio, name = asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))
+    assert audio == b"music-from-b"
+    assert name == "song-b"
+    assert submitted_hosts == [
+        "https://song-a.example/release_task",
+        "https://song-b.example/release_task",
+    ]
+    assert worker_pool._used_today("song-a") == 1
+    assert worker_pool._used_today("song-b") == 1

@@ -873,7 +873,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
         const SizedBox(height: 12),
         const Text('مقاس الفيديو', style: TextStyle(fontWeight: FontWeight.bold)),
         DropdownButtonFormField<String>(
-          value: aspect,
+          initialValue: aspect,
           items: const [
             DropdownMenuItem(value: '9:16', child: Text('رأسي • TikTok / Reels / Shorts')),
             DropdownMenuItem(value: '16:9', child: Text('أفقي • YouTube')),

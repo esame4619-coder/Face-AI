@@ -877,3 +877,13 @@ def test_static_song_generation_rejects_cross_origin_audio_download(monkeypatch)
     )
     assert response.status_code == 502
     assert "غير آمن" in response.json()["detail"]
+
+
+def test_audio_url_rejects_malformed_port():
+    import pytest
+    from fastapi import HTTPException
+    from audio_engines import _resolve_audio_url
+
+    with pytest.raises(HTTPException) as error:
+        _resolve_audio_url("https://music.example", "https://music.example:invalid/song.mp3")
+    assert error.value.status_code == 502

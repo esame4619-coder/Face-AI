@@ -26,11 +26,12 @@ _cursor = 0
 def _workers(capability: str | None = None) -> list[dict[str, Any]]:
     raw = os.getenv("WORKERS_JSON", "").strip()
     if not raw:
-        return []
-    try:
-        items = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("WORKERS_JSON must contain a valid JSON array") from exc
+        items = []
+    else:
+        try:
+            items = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("WORKERS_JSON must contain a valid JSON array") from exc
     if not isinstance(items, list):
         raise RuntimeError("WORKERS_JSON must be a JSON array")
     result = []

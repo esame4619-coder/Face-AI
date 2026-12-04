@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'video_planner.dart';
 
 void main() {
   runApp(const MohtarifAI());
@@ -96,6 +97,13 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   final List<Map<String, dynamic>> tools = const [
+    {
+      'name': 'مساعد صناعة الفيديو',
+      'description': 'فكرة وسيناريو ومشاهد وبرومبتات وTimeline',
+      'icon': Icons.video_settings,
+      'color': Color(0xFF14B8A6),
+      'type': 'planner',
+    },
     {
       'name': 'تبديل الوجوه',
       'description': 'تبديل الوجوه في الصور',
@@ -300,7 +308,9 @@ class HomePage extends StatelessWidget {
   }
 
   void openTool(BuildContext context, String type) {
-    if (type == 'faceswap') {
+    if (type == 'planner') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoPlannerPage()));
+    } else     if (type == 'faceswap') {
       Navigator.push(
         context,
         MaterialPageRoute(

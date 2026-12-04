@@ -115,8 +115,8 @@ async def voice_clone(
                 "Content-Disposition": 'attachment; filename="cloned-voice.wav"',
                 "X-Audio-Engine": "Chatterbox-Multilingual", "X-Worker-Name": worker_name,
             })
-        except RuntimeError:
-            raise HTTPException(503, "تعذر تشغيل استنساخ الصوت على العمال المتاحين.") from None
+        except RuntimeError as exc:
+            logger.warning("Dynamic voice workers unavailable; trying configured static worker: %s", exc)
 
     base_url = _engine_url("CHATTERBOX_URL")
     try:
@@ -199,8 +199,8 @@ async def generate_song(
                 "Content-Disposition": 'attachment; filename="ai-song.mp3"',
                 "X-Audio-Engine": "ACE-Step-1.5", "X-Worker-Name": worker_name,
             })
-        except RuntimeError:
-            raise HTTPException(503, "تعذر تشغيل صناعة الأغاني على العمال المتاحين.") from None
+        except RuntimeError as exc:
+            logger.warning("Dynamic music workers unavailable; trying configured static worker: %s", exc)
 
     base_url = _engine_url("ACESTEP_URL")
     headers = _auth_headers("ACESTEP_API_KEY")

@@ -373,3 +373,108 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could detect faces. " + "; ".join(errors[-3:]))
+
+
+async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_type: str, data: dict[str, str]) -> tuple[bytes, str, str]:
+    """Run Chatterbox through live voice-capable workers with quotas and failover."""
+    workers = _workers("voice")
+    if not workers:
+        raise RuntimeError("No dynamic voice workers are configured")
+    active, _, _, _ = scheduled_workers(workers)
+    errors = []
+    async with _dispatch_slots:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
+            for worker in active[:_MAX_FAILOVER]:
+                headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
+                try:
+                    health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
+                    if not health.is_success or health.json().get("status") != "online":
+                        errors.append(f"{worker['name']}: unhealthy")
+                        continue
+                    if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    response = await client.post(
+                        worker["url"] + "/generate",
+                        data=data,
+                        files={"reference_audio": (filename, reference_audio, content_type)},
+                        headers=headers,
+                    )
+                    media_type = response.headers.get("content-type", "application/octet-stream").split(";")[0]
+                    if response.is_success and response.content and media_type.startswith("audio/"):
+                        return response.content, worker["name"], media_type
+                    errors.append(f"{worker['name']}: HTTP {response.status_code} or invalid audio")
+                except Exception as exc:
+                    errors.append(f"{worker['name']}: {type(exc).__name__}")
+    raise RuntimeError("No voice worker could process this request. " + "; ".join(errors[-3:]))
+
+
+async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
+    """Submit, poll and download one ACE-Step task on a single music worker; fail over safely."""
+    workers = _workers("songs")
+    if not workers:
+        raise RuntimeError("No dynamic music workers are configured")
+    active, _, _, _ = scheduled_workers(workers)
+    errors = []
+    async with _dispatch_slots:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
+            for worker in active[:_MAX_FAILOVER]:
+                base = worker["url"].rstrip("/")
+                headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
+                try:
+                    health = await client.get(base + "/health", headers=headers, timeout=8.0)
+                    if not health.is_success or health.json().get("status") != "online":
+                        errors.append(f"{worker['name']}: unhealthy")
+                        continue
+                    if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    submitted = await client.post(base + "/release_task", json=payload, headers=headers)
+                    submitted.raise_for_status()
+                    task_id = (submitted.json().get("data") or {}).get("task_id")
+                    if not task_id:
+                        raise RuntimeError("ACE-Step did not return task_id")
+                    deadline = asyncio.get_running_loop().time() + _REQUEST_TIMEOUT - 15
+                    task_result = None
+                    while asyncio.get_running_loop().time() < deadline:
+                        await asyncio.sleep(5)
+                        queried = await client.post(
+                            base + "/query_result",
+                            json={"task_id_list": [task_id]},
+                            headers=headers,
+                        )
+                        queried.raise_for_status()
+                        entries = queried.json().get("data") or []
+                        if not entries:
+                            continue
+                        entry = entries[0]
+                        if entry.get("status") == 2:
+                            raise RuntimeError("ACE-Step task failed")
+                        if entry.get("status") == 1:
+                            raw = entry.get("result", "[]")
+                            try:
+                                parsed = json.loads(raw) if isinstance(raw, str) else raw
+                            except json.JSONDecodeError:
+                                parsed = []
+                            task_result = parsed[0] if isinstance(parsed, list) and parsed else parsed if isinstance(parsed, dict) else None
+                            break
+                    if not task_result or not task_result.get("file"):
+                        raise TimeoutError("ACE-Step task timed out or returned no file")
+                    audio_url = urljoin(base + "/", str(task_result["file"]))
+                    # Never allow a worker to redirect the manager to an unrelated host.
+                    from urllib.parse import urlparse
+                    parsed_audio = urlparse(audio_url)
+                    if parsed_audio.scheme != "https" or parsed_audio.hostname != urlparse(base).hostname:
+                        raise RuntimeError("ACE-Step returned an unsafe audio URL")
+                    audio = await client.get(audio_url, headers=headers)
+                    audio.raise_for_status()
+                    media_type = audio.headers.get("content-type", "audio/mpeg").split(";")[0]
+                    if not audio.content or len(audio.content) > _MAX_AUDIO_RESULT_BYTES or not (media_type.startswith("audio/") or media_type == "application/octet-stream"):
+                        raise RuntimeError("ACE-Step returned invalid audio")
+                    return audio.content, worker["name"]
+                except Exception as exc:
+                    errors.append(f"{worker['name']}: {type(exc).__name__}")
+    raise RuntimeError("No music worker could process this request. " + "; ".join(errors[-3:]))
+
+
+_MAX_AUDIO_RESULT_BYTES = 100 * 1024 * 1024

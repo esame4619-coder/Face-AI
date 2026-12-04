@@ -2,11 +2,7 @@ name: Backend API Tests
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend-tests.yml"
-  pull_request:
+    branches: [main, "feature/shorts-studio-research"]
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"

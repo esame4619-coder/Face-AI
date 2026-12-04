@@ -908,7 +908,7 @@ def test_shorts_render_api_returns_mp4_and_forwards_optional_assets(monkeypatch)
             ("images", ("one.png", make_png(), "image/png")),
             ("images", ("two.png", make_png(), "image/png")),
             ("audio", ("voice.mp3", b"audio-data", "audio/mpeg")),
-            ("subtitles", ("captions.srt", b"1\\n00:00:00,000 --> 00:00:02,000\\nHello\\n", "application/x-subrip")),
+            ("subtitles", ("captions.srt", b"1\n00:00:00,000 --> 00:00:02,000\nHello\n", "application/x-subrip")),
         ],
     )
 
@@ -917,7 +917,7 @@ def test_shorts_render_api_returns_mp4_and_forwards_optional_assets(monkeypatch)
     assert response.headers["content-type"].startswith("video/mp4")
     assert captured["images"] == [make_png(), make_png()]
     assert captured["audio"] == b"audio-data"
-    assert captured["subtitles"].startswith(b"1\\n")
+    assert captured["subtitles"].startswith(b"1\n")
     assert captured["aspect"] == "16:9"
     assert captured["seconds_per_image"] == 2.5
 

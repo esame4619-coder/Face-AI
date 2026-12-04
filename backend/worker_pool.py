@@ -70,6 +70,11 @@ def _workers(capability: str | None = None) -> list[dict[str, Any]]:
     return result
 
 
+def has_workers(capability: str | None = None) -> bool:
+    """Return whether at least one configured or live worker can serve a capability."""
+    return bool(_workers(capability))
+
+
 def _db_path() -> str:
     path = Path(os.getenv("POOL_DB_PATH", "/data/worker_pool.sqlite3"))
     path.parent.mkdir(parents=True, exist_ok=True)

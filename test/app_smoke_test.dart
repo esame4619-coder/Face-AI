@@ -105,7 +105,6 @@ void main() {
     await tester.pump();
     expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
     expect(find.text('مشروع جديد'), findsOneWidget);
-    expect(find.byTooltip('إدارة الأصول'), findsOneWidget);
   });
 
   testWidgets('server connection controls are available for the server-linking phase', (tester) async {

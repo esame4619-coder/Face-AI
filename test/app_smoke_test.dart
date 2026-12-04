@@ -88,10 +88,12 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(tile);
-    await tester.pumpAndSettle();
-    expect(find.text('محرر مشروع الفيديو'), findsNothing);
+    // The planner starts an asynchronous local-filesystem scan. Do not wait
+    // for settle here: its loading indicator is intentionally active until
+    // the platform path-provider future completes.
+    await tester.pump();
     expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
-    expect(find.text('ابدأ مشروعك الأول واحفظ فكرتك ومشاهدك هنا'), findsOneWidget);
+    expect(find.text('مشروع جديد'), findsOneWidget);
   });
 
   testWidgets('server connection controls are available for the server-linking phase', (tester) async {

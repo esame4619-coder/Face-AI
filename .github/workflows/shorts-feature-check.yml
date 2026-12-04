@@ -18,7 +18,9 @@ jobs:
           python-version: '3.12'
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Run shorts engine tests
+      - name: Install test runner
+        run: pip install pytest
+      - name: Run backend tests
         run: PYTHONPATH=backend python -m unittest discover -s backend/tests -v
 
   android-build:

@@ -125,6 +125,17 @@
 - المدة الافتراضية الحالية 90 ثانية، ويمكن للخادم قبول 10–600 ثانية. مهلة الطلب 15 دقيقة تقريبًا والحد الأقصى للملف الناتج 100MB.
 - اختبر غناء الكلمات العربية باللهجة المصرية، لأن دعم الكلمات متعددة اللغات لا يضمن وحده جودة الأداء الغنائي باللهجة.
 
+### تسجيل عامل ACE-Step ديناميكيًا
+
+إذا كان خادم ACE-Step يعمل بالفعل على عنوان HTTPS، يمكن تسجيله بدل ضبط `ACESTEP_URL` ثابتًا:
+```bash
+curl -X POST "$MANAGER_URL/pool/register" \
+  -H "Content-Type: application/json" \
+  -H "X-Worker-Registration-Token: $WORKER_REGISTRATION_TOKEN" \
+  -d '{"name":"ace-step-1","url":"https://<ace-step-worker>","api_key":"<worker-api-key>","daily_jobs":7,"capabilities":["songs"]}'
+```
+أرسل كل 45 ثانية طلب `POST $MANAGER_URL/pool/workers/ace-step-1/heartbeat` مع ترويسة `X-Worker-Registration-Token`. إذا توقف heartbeat لأكثر من `WORKER_HEARTBEAT_TTL_SECONDS` (180 ثانية افتراضيًا)، يستبعد المدير العامل تلقائيًا. لا تستخدم اسمًا واحدًا لعاملين مختلفين في الوقت نفسه. تأكد أن خادم ACE-Step يعيد ملف الصوت من نفس نطاق HTTPS الذي سُجل به العامل؛ المدير يرفض روابط الملفات الخارجية.
+
 ### الحالة
 
 `GET /api/audio-engines/status` (يتطلب مفتاح المدير إذا كان `API_KEY` مضبوطًا) يعرض هل تم ضبط عناوين المحركات فقط؛ لا يعني ذلك أن العامل حي أو أن النموذج محمّل. العامل لا يُعد جاهزًا إلا بعد فحص `/health` وتجربة توليد صوت حقيقي.

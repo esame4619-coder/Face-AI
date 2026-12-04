@@ -51,12 +51,17 @@ def heartbeat_worker(name,token):
         if cur.rowcount!=1: raise KeyError("Worker is not registered")
     return {"name":name,"heartbeat":"accepted","last_seen":now}
 
-def registered_workers():
+def registered_workers(capability=None):
     ttl=max(30,int(os.getenv("WORKER_HEARTBEAT_TTL_SECONDS","180")))
     cutoff=(datetime.now(timezone.utc)-timedelta(seconds=ttl)).isoformat()
     with _connect() as db:
-        rows=db.execute("SELECT name,url,api_key,daily_jobs FROM worker_registry WHERE enabled=1 AND last_seen>=? ORDER BY name",(cutoff,)).fetchall()
-    return [{"name":r[0],"url":r[1],"api_key":r[2],"daily_jobs":r[3],"rotation":{}} for r in rows]
+        rows=db.execute("SELECT name,url,api_key,daily_jobs,capabilities FROM worker_registry WHERE enabled=1 AND last_seen>=? ORDER BY name",(cutoff,)).fetchall()
+    result=[]
+    for row in rows:
+        capabilities=json.loads(row[4])
+        if capability is None or capability in capabilities:
+            result.append({"name":row[0],"url":row[1],"api_key":row[2],"daily_jobs":row[3],"rotation":{},"capabilities":capabilities})
+    return result
 
 def registry_status():
     ttl=max(30,int(os.getenv("WORKER_HEARTBEAT_TTL_SECONDS","180")))

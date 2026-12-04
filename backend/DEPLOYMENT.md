@@ -112,7 +112,7 @@
 - شغّل الحاوية على مضيف NVIDIA يدعم CUDA 12.4، واضبط `WORKER_API_KEY` كسر قوي.
 - المتغير `CHATTERBOX_MODEL_VARIANT` افتراضيًا `v3`.
 - افحص العامل عبر `/health`. أول طلب قد يستغرق وقتًا لتنزيل الأوزان وتحميل النموذج.
-- على المدير اضبط `CHATTERBOX_URL=https://<voice-worker>` و`CHATTERBOX_API_KEY=<same-worker-key>`.
+- يمكن تشغيل العامل عبر دفتر `deploy/Chatterbox-Voice-Worker-Colab.ipynb` الذي يفتح HTTPS ويسجل نفسه تلقائيًا بقدرة `voice` ويرسل heartbeat كل 45 ثانية. أو اضبط على المدير `CHATTERBOX_URL=https://<voice-worker>` و`CHATTERBOX_API_KEY=<same-worker-key>` كمسار ثابت احتياطي.
 - المسار الذي يستخدمه التطبيق هو `POST /api/voice-clone` مع `reference_audio`, `text`, و`language=ar` أو `en`. الحد الأقصى للنص 300 حرف وللعينة 30MB.
 - يجب أن تكون العينة بصوت يملكه المستخدم أو لديه إذن صريح باستخدامه. اختبر اللهجة المصرية وجودة العينة قبل الاعتماد الإنتاجي.
 

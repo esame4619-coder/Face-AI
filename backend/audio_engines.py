@@ -63,15 +63,20 @@ async def _probe_audio_engine(url_name: str, key_name: str) -> dict:
 def _resolve_audio_url(base_url: str, file_value: str) -> str:
     """Resolve ACE-Step's output URL without allowing cross-origin credential leaks."""
     result = urljoin(base_url.rstrip("/") + "/", str(file_value))
-    base = urlparse(base_url)
-    target = urlparse(result)
-    if (
-        target.scheme != base.scheme
-        or target.hostname != base.hostname
-        or target.port != base.port
-        or target.username
-        or target.password
-    ):
+    try:
+        base = urlparse(base_url)
+        target = urlparse(result)
+        same_origin = (
+            target.scheme == base.scheme
+            and target.hostname == base.hostname
+            and target.port == base.port
+            and not target.username
+            and not target.password
+        )
+    except ValueError:
+        # Malformed ports and bracketed hosts must fail closed as an unsafe URL.
+        same_origin = False
+    if not same_origin:
         raise HTTPException(502, "محرك الأغاني أعاد رابط ملف غير آمن.")
     return result
 

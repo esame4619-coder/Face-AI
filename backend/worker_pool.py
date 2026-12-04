@@ -56,6 +56,16 @@ def _workers() -> list[dict[str, Any]]:
             "daily_jobs": max(0, int(item.get("daily_jobs", 0))),
             "rotation": item.get("rotation", {}) if isinstance(item.get("rotation", {}), dict) else {},
         })
+    # Dynamically registered workers are merged with the explicit static list.
+    # A heartbeat older than WORKER_HEARTBEAT_TTL_SECONDS is treated as stale.
+    try:
+        from worker_registry import registered_workers
+        known = {item["name"] for item in result}
+        for item in registered_workers():
+            if item["name"] not in known:
+                result.append(item)
+    except (ImportError, sqlite3.Error, OSError):
+        pass
     return result
 
 

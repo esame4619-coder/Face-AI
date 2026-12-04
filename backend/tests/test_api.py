@@ -839,3 +839,41 @@ def test_song_generation_api_uses_dynamic_worker_dispatch(monkeypatch):
     assert response.status_code == 200
     assert response.content == b"dynamic-mp3-bytes"
     assert response.headers["x-worker-name"] == "song-worker-1"
+
+
+def test_static_song_generation_rejects_cross_origin_audio_download(monkeypatch):
+    import audio_engines
+
+    class FakeResponse:
+        def __init__(self, payload=None, content=b"", headers=None):
+            self.status_code = 200
+            self._payload = payload or {}
+            self.content = content
+            self.headers = headers or {}
+            self.text = ""
+        def json(self): return self._payload
+        def raise_for_status(self): return None
+
+    class FakeClient:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                return FakeResponse(payload={"data": {"task_id": "unsafe-task"}})
+            return FakeResponse(payload={"data": [{
+                "status": 1, "result": '[{"file":"https://evil.example/steal.mp3"}]'
+            }]})
+        async def get(self, url, **kwargs):
+            raise AssertionError("cross-origin URL must be rejected before download")
+
+    monkeypatch.setattr(audio_engines, "has_workers", lambda _capability: False)
+    monkeypatch.setenv("ACESTEP_URL", "https://music.example")
+    monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    async def no_sleep(_seconds): return None
+    monkeypatch.setattr(audio_engines.asyncio, "sleep", no_sleep)
+    response = client.post(
+        "/api/generate-song",
+        data={"prompt": "test song", "lyrics": "test", "duration": "30"},
+    )
+    assert response.status_code == 502
+    assert "غير آمن" in response.json()["detail"]

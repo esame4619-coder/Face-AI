@@ -66,9 +66,13 @@ async def audio_engines_status():
         _probe_audio_engine("CHATTERBOX_URL", "CHATTERBOX_API_KEY"),
         _probe_audio_engine("ACESTEP_URL", "ACESTEP_API_KEY"),
     )
-    from worker_registry import registered_workers
-    voice["dynamic_workers_available"] = bool(registered_workers("voice"))
-    music["dynamic_workers_available"] = bool(registered_workers("songs"))
+    try:
+        from worker_registry import registered_workers
+        voice["dynamic_workers_available"] = bool(registered_workers("voice"))
+        music["dynamic_workers_available"] = bool(registered_workers("songs"))
+    except (OSError, RuntimeError):
+        voice["dynamic_workers_available"] = False
+        music["dynamic_workers_available"] = False
     return {"voice_clone": voice, "music_generation": music}
 
 

@@ -7,7 +7,7 @@ import json
 import logging
 import os
 import sqlite3
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -59,6 +59,21 @@ async def _probe_audio_engine(url_name: str, key_name: str) -> dict:
     except Exception:
         return {"configured": True, "online": False}
 
+
+def _resolve_audio_url(base_url: str, file_value: str) -> str:
+    """Resolve ACE-Step's output URL without allowing cross-origin credential leaks."""
+    result = urljoin(base_url.rstrip("/") + "/", str(file_value))
+    base = urlparse(base_url)
+    target = urlparse(result)
+    if (
+        target.scheme != base.scheme
+        or target.hostname != base.hostname
+        or target.port != base.port
+        or target.username
+        or target.password
+    ):
+        raise HTTPException(502, "محرك الأغاني أعاد رابط ملف غير آمن.")
+    return result
 
 @router.get("/api/audio-engines/status")
 async def audio_engines_status():
@@ -253,7 +268,7 @@ async def generate_song(
             if not task_result or not task_result.get("file"):
                 raise HTTPException(504, "محرك الأغاني لم يُنهِ التوليد في الوقت المحدد.")
 
-            audio_url = urljoin(base_url + "/", str(task_result["file"]))
+            audio_url = _resolve_audio_url(base_url, str(task_result["file"]))
             audio_response = await client.get(audio_url, headers=headers)
             audio_response.raise_for_status()
             audio_data = audio_response.content

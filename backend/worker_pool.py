@@ -382,9 +382,13 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
         raise RuntimeError("No dynamic voice workers are configured")
     active, _, _, _ = scheduled_workers(workers)
     errors = []
+    async with _selection_lock:
+        start = _cursor % len(active)
+        globals()["_cursor"] = (start + 1) % len(active)
+    ordered = active[start:] + active[:start]
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
-            for worker in active[:_MAX_FAILOVER]:
+            for worker in ordered[:_MAX_FAILOVER]:
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:
                     health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)

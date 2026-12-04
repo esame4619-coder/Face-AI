@@ -97,7 +97,12 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(tile);
-    await tester.pumpAndSettle();
+    // The planner may keep an indeterminate progress animation alive while
+    // loading local projects, so advance the route without waiting for global
+    // animation settlement.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
     expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
     expect(find.text('مشروع جديد'), findsOneWidget);
   });

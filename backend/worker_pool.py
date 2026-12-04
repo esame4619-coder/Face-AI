@@ -50,12 +50,23 @@ def _workers(capability: str | None = None) -> list[dict[str, Any]]:
         )
         if not (secure_url or loopback_url or internal_http):
             continue
+        raw_capabilities = item.get("capabilities")
+        # Backward compatibility: older WORKERS_JSON entries were FaceFusion workers.
+        # Do not accidentally advertise them as voice/music workers.
+        capabilities = (
+            [str(value).strip().lower() for value in raw_capabilities]
+            if isinstance(raw_capabilities, list)
+            else ["faceswap-image", "faceswap-video", "video-detect", "enhance"]
+        )
+        if capability is not None and capability not in capabilities:
+            continue
         result.append({
             "name": str(item["name"]),
             "url": url,
             "api_key": str(item.get("api_key", "")),
             "daily_jobs": max(0, int(item.get("daily_jobs", 0))),
             "rotation": item.get("rotation", {}) if isinstance(item.get("rotation", {}), dict) else {},
+            "capabilities": capabilities,
         })
     # Dynamically registered workers are merged with the explicit static list.
     # A heartbeat older than WORKER_HEARTBEAT_TTL_SECONDS is treated as stale.
@@ -382,6 +393,8 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
     if not workers:
         raise RuntimeError("No dynamic voice workers are configured")
     active, _, _, _ = scheduled_workers(workers)
+    if not active:
+        raise RuntimeError("No voice workers are inside an active rotation window")
     errors = []
     async with _selection_lock:
         start = _cursor % len(active)
@@ -421,10 +434,16 @@ async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
     if not workers:
         raise RuntimeError("No dynamic music workers are configured")
     active, _, _, _ = scheduled_workers(workers)
+    if not active:
+        raise RuntimeError("No music workers are inside an active rotation window")
     errors = []
+    async with _selection_lock:
+        start = _cursor % len(active)
+        _cursor = (start + 1) % len(active)
+    ordered = active[start:] + active[:start]
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
-            for worker in active[:_MAX_FAILOVER]:
+            for worker in ordered[:_MAX_FAILOVER]:
                 base = worker["url"].rstrip("/")
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:

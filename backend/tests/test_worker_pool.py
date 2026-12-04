@@ -410,7 +410,7 @@ def test_dynamic_worker_capability_routing_and_failover(monkeypatch, tmp_path):
             return Response(payload={"status": "online"})
         async def post(self, url, **_kwargs):
             attempted.append(url)
-            if "dynamic-image-a" in url:
+            if "dynamic-a.example" in url:
                 return Response(status_code=503)
             return Response(content=b"dynamic-worker-result")
 

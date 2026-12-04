@@ -489,7 +489,14 @@ async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
                     # Never allow a worker to redirect the manager to an unrelated host.
                     from urllib.parse import urlparse
                     parsed_audio = urlparse(audio_url)
-                    if parsed_audio.scheme != "https" or parsed_audio.hostname != urlparse(base).hostname:
+                    parsed_base = urlparse(base)
+                    if (
+                        parsed_audio.scheme != parsed_base.scheme
+                        or parsed_audio.hostname != parsed_base.hostname
+                        or parsed_audio.port != parsed_base.port
+                        or parsed_audio.username
+                        or parsed_audio.password
+                    ):
                         raise RuntimeError("ACE-Step returned an unsafe audio URL")
                     audio = await client.get(audio_url, headers=headers)
                     audio.raise_for_status()

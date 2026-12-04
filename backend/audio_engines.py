@@ -68,11 +68,12 @@ async def audio_engines_status():
     )
     try:
         from worker_registry import registered_workers
-        voice["dynamic_workers_available"] = bool(registered_workers("voice"))
-        music["dynamic_workers_available"] = bool(registered_workers("songs"))
+        if registered_workers("voice"):
+            voice["dynamic_workers_available"] = True
+        if registered_workers("songs"):
+            music["dynamic_workers_available"] = True
     except (OSError, RuntimeError):
-        voice["dynamic_workers_available"] = False
-        music["dynamic_workers_available"] = False
+        pass
     return {"voice_clone": voice, "music_generation": music}
 
 

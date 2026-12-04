@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 
 import httpx
 from rotation_policy import scheduled_workers, next_rotation_transition

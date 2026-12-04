@@ -134,7 +134,8 @@ def test_audio_dispatch_refuses_unsafe_ace_step_download_url(monkeypatch, tmp_pa
         asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))
 
 
-def test_legacy_static_facefusion_workers_are_not_misrouted_to_audio(monkeypatch):
+def test_legacy_static_facefusion_workers_are_not_misrouted_to_audio(monkeypatch, tmp_path):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "legacy-workers.sqlite3"))
     monkeypatch.setenv("WORKERS_JSON", json.dumps([{
         "name": "legacy-facefusion", "url": "https://facefusion.example",
         "api_key": "secret", "daily_jobs": 7,

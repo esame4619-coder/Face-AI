@@ -785,3 +785,57 @@ def test_dynamic_worker_registration_rejects_http_and_invalid_capability(monkeyp
         "daily_jobs": 5, "capabilities": ["unknown-engine"],
     }, headers=headers)
     assert unsupported.status_code == 400
+
+
+def test_audio_engine_status_reports_dynamic_worker_capabilities(monkeypatch, tmp_path):
+    import worker_registry
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "dynamic-audio-status.sqlite3"))
+    monkeypatch.delenv("CHATTERBOX_URL", raising=False)
+    monkeypatch.delenv("ACESTEP_URL", raising=False)
+    monkeypatch.setattr(
+        worker_registry, "registered_workers",
+        lambda capability=None: [{"name": "voice-1"}] if capability == "voice" else (
+            [{"name": "songs-1"}] if capability == "songs" else []
+        ),
+    )
+    response = client.get("/api/audio-engines/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["voice_clone"]["dynamic_workers_available"] is True
+    assert payload["music_generation"]["dynamic_workers_available"] is True
+    assert payload["voice_clone"]["online"] is False
+    assert payload["music_generation"]["online"] is False
+
+
+def test_voice_clone_api_uses_dynamic_worker_dispatch(monkeypatch):
+    import audio_engines
+    async def fake_dispatch(*_args):
+        return b"dynamic-voice-bytes", "voice-worker-1", "audio/wav"
+    monkeypatch.setattr(audio_engines, "has_workers", lambda capability: capability == "voice")
+    monkeypatch.setattr(audio_engines, "dispatch_chatterbox", fake_dispatch)
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار", "language": "ar", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"reference", "audio/wav")},
+    )
+    assert response.status_code == 200
+    assert response.content == b"dynamic-voice-bytes"
+    assert response.headers["x-worker-name"] == "voice-worker-1"
+
+
+def test_song_generation_api_uses_dynamic_worker_dispatch(monkeypatch):
+    import audio_engines
+    async def fake_dispatch(_payload):
+        return b"dynamic-mp3-bytes", "song-worker-1"
+    monkeypatch.setattr(audio_engines, "has_workers", lambda capability: capability == "songs")
+    monkeypatch.setattr(audio_engines, "dispatch_ace_step", fake_dispatch)
+    response = client.post(
+        "/api/generate-song",
+        data={
+            "prompt": "أغنية مصرية حزينة", "lyrics": "كلمات", "genre": "شعبي",
+            "mood": "شجن", "language": "مصري", "voice_type": "رجل", "duration": "90",
+        },
+    )
+    assert response.status_code == 200
+    assert response.content == b"dynamic-mp3-bytes"
+    assert response.headers["x-worker-name"] == "song-worker-1"

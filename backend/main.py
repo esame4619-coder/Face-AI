@@ -19,7 +19,7 @@ from shorts_engine import render_slideshow
 
 
 app = FastAPI(
-    title="AI Studio Processing Engine",
+    title="General AI Processing Engine",
     description="Private AI Processing Server",
     version="1.0.0"
 )
@@ -49,7 +49,7 @@ async def verify_api_key(authorization: str | None = Header(default=None)):
 @app.get("/")
 async def home():
     return {
-        "app": "استوديو الذكاء الاصطناعي",
+        "app": "General AI",
         "status": "running"
     }
 

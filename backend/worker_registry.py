@@ -30,7 +30,7 @@ def _validate(payload):
     caps=sorted({str(x).strip().lower() for x in caps})
     if any(x not in allowed for x in caps): raise ValueError("Unsupported capability")
     limit=int(payload.get("daily_jobs",0))
-    if limit<0 or limit>10000: raise ValueError("Invalid daily job limit")
+    if limit<1 or limit>10000: raise ValueError("Daily job limit must be between 1 and 10000")
     return {"name":name,"url":url,"api_key":str(payload.get("api_key","")),"capabilities":caps,"daily_jobs":limit}
 
 def register_worker(payload,token):

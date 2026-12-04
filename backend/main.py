@@ -15,6 +15,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from engine import face_swap_engine
 from enhance_engine import is_available as ai_enhance_available, enhance as ai_enhance
 from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status
+from shorts_engine import render_slideshow
 
 
 app = FastAPI(
@@ -407,6 +408,58 @@ async def change_voice(
         except Exception:
             logger.exception("Voice effect processing failed")
             raise HTTPException(503, "تعذر تحويل الصوت. تأكد من جاهزية خادم FFmpeg.") from None
+
+
+@app.post("/api/shorts/render")
+async def render_short_video(
+    images: list[UploadFile] = File(...),
+    audio: UploadFile | None = File(default=None),
+    subtitles: UploadFile | None = File(default=None),
+    aspect: str = Form(default="9:16"),
+    seconds_per_image: float = Form(default=3.0),
+    _auth: None = Depends(verify_api_key),
+):
+    """Assemble user-provided images, optional narration/music and SRT into an MP4 short."""
+    if not images or len(images) > 30:
+        raise HTTPException(400, "ارفع من صورة واحدة إلى 30 صورة.")
+    image_data = []
+    for item in images:
+        data = await item.read(15 * 1024 * 1024 + 1)
+        if len(data) > 15 * 1024 * 1024:
+            raise HTTPException(413, "الحد الأقصى لكل صورة 15 ميجابايت.")
+        image_data.append(data)
+
+    audio_data = None
+    if audio is not None:
+        audio_data = await audio.read(50 * 1024 * 1024 + 1)
+        if len(audio_data) > 50 * 1024 * 1024:
+            raise HTTPException(413, "الحد الأقصى للصوت 50 ميجابايت.")
+
+    subtitle_data = None
+    if subtitles is not None:
+        subtitle_data = await subtitles.read(1024 * 1024 + 1)
+        if len(subtitle_data) > 1024 * 1024:
+            raise HTTPException(413, "ملف الترجمة أكبر من 1 ميجابايت.")
+        try:
+            subtitle_data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(400, "ملف SRT لازم يكون بترميز UTF-8.") from None
+
+    try:
+        video = await asyncio.to_thread(
+            render_slideshow, image_data, audio_data, subtitle_data, aspect, seconds_per_image
+        )
+        return Response(
+            content=video,
+            media_type="video/mp4",
+            headers={"Content-Disposition": 'attachment; filename="ai-short.mp4"',
+                     "X-Video-Engine": "FFmpeg-Shorts-Assembler"},
+        )
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from None
+    except RuntimeError as error:
+        logger.exception("Short video rendering failed")
+        raise HTTPException(503, str(error)) from None
 
 
 # Optional remote audio engines; authentication is enforced at the router boundary.

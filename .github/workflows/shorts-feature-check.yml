@@ -83,3 +83,11 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Face-AI-Shorts-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -78,6 +78,22 @@ void main() {
     expect(find.text('نوع الصوت البديل'), findsOneWidget);
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
+  testWidgets('video planner opens from the main tools list', (tester) async {
+    useLargeViewport(tester);
+    await tester.pumpWidget(const MohtarifAI());
+    final tile = find.text('مساعد صناعة الفيديو');
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('محرر مشروع الفيديو'), findsNothing);
+    expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
+    expect(find.text('ابدأ مشروعك الأول واحفظ فكرتك ومشاهدك هنا'), findsOneWidget);
+  });
+
   testWidgets('server connection controls are available for the server-linking phase', (tester) async {
     // Keep the settings test independent of Android/iOS preference channels.
     SharedPreferences.setMockInitialValues({});

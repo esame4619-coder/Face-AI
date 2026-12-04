@@ -131,6 +131,37 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
   }
   Widget field(String key,{int lines=1})=>Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:fields[key],maxLines:lines,decoration:InputDecoration(labelText:labels[key],border:const OutlineInputBorder())));
   Widget section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),const SizedBox(height:12),...children])));
+  Future<void> attachSceneAsset(Map<String,dynamic> scene, {required bool imageAsset}) async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: imageAsset ? FileType.image : FileType.audio,
+      allowMultiple: false,
+    );
+    final sourcePath = picked?.files.single.path;
+    if (sourcePath == null) return;
+    try {
+      final root = await getApplicationDocumentsDirectory();
+      final assetDir = Directory('${root.path}/video_projects/assets');
+      if (!await assetDir.exists()) await assetDir.create(recursive: true);
+      final extension = sourcePath.contains('.')
+          ? sourcePath.split('.').last.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '')
+          : 'bin';
+      final kind = imageAsset ? 'image' : 'audio';
+      final destination = File('${assetDir.path}/${p['id']}_${scene['id']}_${kind}_${DateTime.now().microsecondsSinceEpoch}.$extension');
+      await File(sourcePath).copy(destination.path);
+      scene[imageAsset ? 'imageAsset' : 'audioAsset'] = destination.path;
+      await persist();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(imageAsset ? 'تم إرفاق صورة بالمشهد' : 'تم إرفاق ملف صوتي بالمشهد')),
+        );
+        setState(() {});
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر إرفاق الملف: $error')),
+      );
+    }
+  }
   Future<void> editScene({Map<String,dynamic>? old}) async {
     final keys=['title','goal','visual','shot','camera','lighting','motion','imagePrompt','voiceover','screenText','duration'];
     final names=['عنوان المشهد','هدف المشهد','الوصف البصري','الشخصية ووضعيتها وتكوين اللقطة','زاوية وحركة الكاميرا','الإضاءة والمكان','برومبت التحريك','برومبت الصورة','التعليق الصوتي','النص على الشاشة','المدة بالثواني'];
@@ -149,7 +180,7 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
       section('بيانات المشروع',[field('name'),field('targetAudience'),DropdownButtonFormField<String>(initialValue:p['platform'],decoration:const InputDecoration(labelText:'المنصة'),items:['Reels / Shorts / TikTok','YouTube','فيديو أفقي','أخرى'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['platform']=v),DropdownButtonFormField<String>(initialValue:p['aspectRatio'],decoration:const InputDecoration(labelText:'نسبة العرض'),items:['9:16','16:9','1:1'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['aspectRatio']=v)]),
       section('1 • الفكرة والسيناريو',[for(final k in ['topic','message','title','hook','retention','cta'])field(k,lines:2)]),
       section('2 • Character Sheet وStyle Guide',[for(final k in ['character','appearance','clothing','location','palette','style'])field(k,lines:2)]),
-      section('3 • المشاهد واللقطات',[Text(scenes.length.toString()+' مشهد • '+total.toString()+' ثانية'),for(var i=0;i<scenes.length;i++)Card(child:ListTile(leading:CircleAvatar(child:Text((i+1).toString())),title:Text(scenes[i]['title']??'مشهد'),subtitle:Text((scenes[i]['duration']??0).toString()+' ث • '+(scenes[i]['goal']??'')),onTap:()=>editScene(old:scenes[i]),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit'){editScene(old:scenes[i]);}else if(v=='delete'){setState(()=>scenes.removeAt(i));await persist();}else if(v=='up'&&i>0){setState(()=>scenes.insert(i-1,scenes.removeAt(i)));await persist();}else if(v=='down'&&i<scenes.length-1){setState(()=>scenes.insert(i+1,scenes.removeAt(i)));await persist();}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('تعديل')),PopupMenuItem(value:'up',child:Text('لأعلى')),PopupMenuItem(value:'down',child:Text('لأسفل')),PopupMenuItem(value:'delete',child:Text('حذف'))])))]),
+      section('3 • المشاهد واللقطات',[Text(scenes.length.toString()+' مشهد • '+total.toString()+' ثانية'),for(var i=0;i<scenes.length;i++)Card(child:ListTile(leading:CircleAvatar(child:Text((i+1).toString())),title:Text(scenes[i]['title']??'مشهد'),subtitle:Text((scenes[i]['duration']??0).toString()+' ث • '+(scenes[i]['goal']??'')+' • '+[(scenes[i]['imageAsset']!=null?'صورة':'').toString(),(scenes[i]['audioAsset']!=null?'صوت':'').toString()].where((v)=>v.isNotEmpty).join(' + ')),onTap:()=>editScene(old:scenes[i]),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit'){editScene(old:scenes[i]);}else if(v=='image'){await attachSceneAsset(scenes[i],imageAsset:true);}else if(v=='audio'){await attachSceneAsset(scenes[i],imageAsset:false);}else if(v=='delete'){setState(()=>scenes.removeAt(i));await persist();}else if(v=='up'&&i>0){setState(()=>scenes.insert(i-1,scenes.removeAt(i)));await persist();}else if(v=='down'&&i<scenes.length-1){setState(()=>scenes.insert(i+1,scenes.removeAt(i)));await persist();}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('تعديل')),PopupMenuItem(value:'image',child:Text('إرفاق صورة للمشهد')),PopupMenuItem(value:'audio',child:Text('إرفاق صوت للمشهد')),PopupMenuItem(value:'up',child:Text('لأعلى')),PopupMenuItem(value:'down',child:Text('لأسفل')),PopupMenuItem(value:'delete',child:Text('حذف'))])))]),
       section('4 • Timeline',[const Text('يتم توليد توقيت البداية والنهاية تلقائيًا من مدد المشاهد عند الحفظ.'),for(final s in scenes)Text('• '+(s['title']??'مشهد').toString()+': '+s['duration'].toString()+' ث — '+(s['voiceover']??'').toString().length.toString()+' حرف تعليق')]),
       const SizedBox(height:80),
     ]));

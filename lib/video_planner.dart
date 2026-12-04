@@ -26,7 +26,7 @@ class _VideoPlannerPageState extends State<VideoPlannerPage> {
       try { final v=jsonDecode(await f.readAsString()); if(v is Map<String,dynamic>) list.add(v); } catch(_){}
     }
     list.sort((a,b)=>(b['updatedAt']??'').compareTo(a['updatedAt']??''));
-    if(mounted)setState(()=>{projects=list,loading=false});
+    if(mounted)setState((){projects=list;loading=false;});
   }
   Future<void> save(Map<String,dynamic> p) async {
     p['updatedAt']=DateTime.now().toIso8601String();

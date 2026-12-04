@@ -1,8 +1,6 @@
 name: Shorts feature validation
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [feature/shorts-studio-research]
   workflow_dispatch:

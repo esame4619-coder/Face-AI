@@ -15,6 +15,7 @@ from io import BytesIO
 
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
 MAX_SUBTITLE_BYTES = 1 * 1024 * 1024
 MAX_IMAGES = 30
@@ -49,6 +50,8 @@ def render_slideshow(
             raise ValueError("إحدى الصور فارغة أو أكبر من 15 ميجابايت.")
         try:
             with Image.open(BytesIO(data)) as im:
+                if im.width < 1 or im.height < 1 or im.width * im.height > MAX_IMAGE_PIXELS:
+                    raise ValueError("أبعاد إحدى الصور أكبر من الحد المسموح.")
                 im.verify()
         except Exception as exc:
             raise ValueError("أحد الملفات المرفوعة ليس صورة صالحة.") from exc

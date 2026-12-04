@@ -12,17 +12,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'video_planner.dart';
 
 void main() {
-  runApp(const MohtarifAI());
+  runApp(const GeneralAI());
 }
 
-class MohtarifAI extends StatelessWidget {
-  const MohtarifAI({super.key});
+class GeneralAI extends StatelessWidget {
+  const GeneralAI({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'استوديو الذكاء الاصطناعي',
+      title: 'General AI',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF10121D),
@@ -162,7 +162,7 @@ class HomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'استوديو الذكاء الاصطناعي',
+                    'General AI',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -195,7 +195,7 @@ class HomePage extends StatelessWidget {
                         Icon(Icons.auto_awesome, size: 35),
                         SizedBox(height: 12),
                         Text(
-                          'استوديو الذكاء الاصطناعي',
+                          'General AI',
                           style: TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.bold,
@@ -843,7 +843,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
       final output = File('${dir.path}/short_${DateTime.now().millisecondsSinceEpoch}.mp4');
       await output.writeAsBytes(response.bodyBytes, flush: true);
       if (!mounted) return;
-      await Share.shareXFiles([XFile(output.path)], text: 'فيديو من استوديو الذكاء الاصطناعي');
+      await Share.shareXFiles([XFile(output.path)], text: 'فيديو من General AI');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفيديو وحفظه داخل ملفات التطبيق.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إنشاء الفيديو: $error')));
@@ -1980,7 +1980,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 24),
                 const Divider(),
-                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('استوديو الذكاء الاصطناعي')),
+                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('General AI')),
               ],
             ),
     );

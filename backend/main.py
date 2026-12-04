@@ -14,7 +14,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from engine import face_swap_engine
 from enhance_engine import is_available as ai_enhance_available, enhance as ai_enhance
-from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status
+from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status, has_workers
 from shorts_engine import render_slideshow
 from worker_registry import register_worker, heartbeat_worker, registry_status
 
@@ -129,7 +129,7 @@ async def validate_image(file: UploadFile):
 async def enhance_image(image: UploadFile = File(...), _auth: None = Depends(verify_api_key)):
     """Use EDSR x2 super-resolution when installed; otherwise safe Pillow enhancement."""
     data = await validate_image(image)
-    if os.getenv("WORKERS_JSON", "").strip():
+    if has_workers("enhance"):
         try:
             result, worker_name, engine_name = await dispatch_enhance(data)
             return Response(
@@ -199,7 +199,7 @@ async def face_swap(
     target_data = await validate_image(target)
 
     try:
-        if os.getenv("WORKERS_JSON", "").strip():
+        if has_workers("faceswap-image"):
             result, worker_name = await dispatch_faceswap(source_data, target_data)
         else:
             if not face_swap_engine.is_available():
@@ -283,7 +283,7 @@ async def detect_video_faces(
         raise HTTPException(413, "الحد الأقصى لحجم الفيديو 100 ميجابايت.")
     inspect_video(video_data)
     try:
-        if os.getenv("WORKERS_JSON", "").strip():
+        if has_workers("video-detect"):
             result, worker_name = await dispatch_video_face_detection(video_data)
         else:
             result = await asyncio.to_thread(face_swap_engine.detect_video_faces, video_data)
@@ -319,7 +319,7 @@ async def face_swap_video(
     inspect_video(video_data)
 
     try:
-        if os.getenv("WORKERS_JSON", "").strip():
+        if has_workers("faceswap-video"):
             result, worker_name = await dispatch_video_faceswap(source_data, video_data, reference_frame_number, reference_face_position)
         else:
             if not face_swap_engine.is_available():

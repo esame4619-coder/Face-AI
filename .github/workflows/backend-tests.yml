@@ -2,7 +2,7 @@ name: Backend API Tests
 
 on:
   push:
-    branches: [main, "feature/shorts-studio-research"]
+    branches: [main]
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
@@ -11,6 +11,10 @@ on:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
   workflow_dispatch:
+
+concurrency:
+  group: backend-tests-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

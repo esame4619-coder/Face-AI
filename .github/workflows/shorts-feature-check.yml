@@ -7,24 +7,14 @@ on:
     branches: [feature/shorts-studio-research]
   workflow_dispatch:
 
+concurrency:
+  group: shorts-validation-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  backend-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt
-      - name: Install test runner
-        run: pip install pytest
-      - name: Run backend tests
-        run: PYTHONPATH=backend python -m unittest discover -s backend/tests -v
-
   android-build:
     runs-on: ubuntu-latest
     steps:

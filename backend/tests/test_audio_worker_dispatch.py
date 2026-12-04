@@ -117,9 +117,17 @@ def test_audio_dispatch_refuses_unsafe_ace_step_download_url(monkeypatch, tmp_pa
         async def __aexit__(self, *args): return False
         async def get(self, url, **kwargs): return FakeResponse(payload={"status": "online"})
         async def post(self, url, **kwargs):
-            return FakeResponse(payload={"data": {"task_id": "task-1"}})
+            if url.endswith("/release_task"):
+                return FakeResponse(payload={"data": {"task_id": "task-1"}})
+            return FakeResponse(payload={"data": [{
+                "status": 1, "result": json.dumps([{"file": "https://evil.example/steal.mp3"}])
+            }]})
+
+    async def no_sleep(_seconds):
+        return None
 
     monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    monkeypatch.setattr(worker_pool.asyncio, "sleep", no_sleep)
     import pytest
     with pytest.raises(RuntimeError, match="No music worker"):
         asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))

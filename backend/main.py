@@ -16,6 +16,7 @@ from engine import face_swap_engine
 from enhance_engine import is_available as ai_enhance_available, enhance as ai_enhance
 from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status
 from shorts_engine import render_slideshow
+from worker_registry import register_worker, heartbeat_worker, registry_status
 
 
 app = FastAPI(
@@ -71,6 +72,34 @@ async def worker_pool_status(_auth: None = Depends(verify_api_key)):
         return await pool_status()
     except Exception as error:
         raise HTTPException(503, "Could not read worker pool status")
+
+
+@app.post("/pool/register")
+async def register_pool_worker(payload: dict, x_worker_registration_token: str | None = Header(default=None)):
+    try:
+        return register_worker(payload, x_worker_registration_token)
+    except PermissionError:
+        raise HTTPException(401, "Worker registration is not authorized")
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Invalid worker registration payload")
+
+
+@app.post("/pool/workers/{worker_name}/heartbeat")
+async def worker_heartbeat(worker_name: str, x_worker_registration_token: str | None = Header(default=None)):
+    try:
+        return heartbeat_worker(worker_name, x_worker_registration_token)
+    except PermissionError:
+        raise HTTPException(401, "Worker heartbeat is not authorized")
+    except KeyError:
+        raise HTTPException(404, "Worker is not registered")
+
+
+@app.get("/pool/registry")
+async def worker_registry_status(_auth: None = Depends(verify_api_key)):
+    try:
+        return registry_status()
+    except Exception:
+        raise HTTPException(503, "Could not read worker registry")
 
 
 async def validate_image(file: UploadFile):

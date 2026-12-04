@@ -16,10 +16,10 @@ void main() {
 
   testWidgets('Arabic home screen starts successfully', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     await tester.pumpAndSettle();
 
-    expect(find.text('استوديو الذكاء الاصطناعي'), findsWidgets);
+    expect(find.text('General AI'), findsWidgets);
     expect(find.text('عالمك الإبداعي بين إيديك'), findsOneWidget);
     expect(find.text('أدواتك الإبداعية'), findsOneWidget);
     expect(find.text('تبديل الوجوه'), findsOneWidget);
@@ -29,7 +29,7 @@ void main() {
 
   testWidgets('voice cloning screen can be opened', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('استنساخ الأصوات');
     await tester.scrollUntilVisible(
       tile,
@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('song studio exposes project preparation controls', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('صناعة الأغاني');
     await tester.scrollUntilVisible(
       tile,
@@ -67,7 +67,7 @@ void main() {
 
   testWidgets('voice changer exposes the three voice categories', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('تغيير الأصوات');
     await tester.scrollUntilVisible(
       tile,
@@ -89,7 +89,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
 
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('مساعد صناعة الفيديو');
     await tester.scrollUntilVisible(
       tile,
@@ -111,7 +111,7 @@ void main() {
     // Keep the settings test independent of Android/iOS preference channels.
     SharedPreferences.setMockInitialValues({});
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 

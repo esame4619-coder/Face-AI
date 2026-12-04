@@ -737,3 +737,51 @@ def test_song_generation_submits_polls_and_downloads_mp3(monkeypatch):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("audio/mpeg")
     assert response.content == b"ID3-test-mp3"
+
+
+def test_dynamic_worker_registration_and_heartbeat_api(monkeypatch, tmp_path):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "api-registration-secret")
+    payload = {
+        "name": "api-worker-1",
+        "url": "https://api-worker.example",
+        "daily_jobs": 5,
+        "capabilities": ["faceswap-image", "enhance"],
+    }
+    denied = client.post("/pool/register", json=payload,
+                         headers={"X-Worker-Registration-Token": "wrong"})
+    assert denied.status_code == 401
+
+    registered = client.post("/pool/register", json=payload,
+                              headers={"X-Worker-Registration-Token": "api-registration-secret"})
+    assert registered.status_code == 200
+    assert registered.json()["registered"] is True
+
+    heartbeat = client.post(
+        "/pool/workers/api-worker-1/heartbeat",
+        headers={"X-Worker-Registration-Token": "api-registration-secret"},
+    )
+    assert heartbeat.status_code == 200
+    assert heartbeat.json()["heartbeat"] == "accepted"
+
+    monkeypatch.delenv("API_KEY", raising=False)
+    status = client.get("/pool/registry")
+    assert status.status_code == 200
+    assert status.json()["registered"] == 1
+    assert status.json()["online"] == 1
+
+
+def test_dynamic_worker_registration_rejects_http_and_invalid_capability(monkeypatch, tmp_path):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-invalid-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "api-registration-secret")
+    headers = {"X-Worker-Registration-Token": "api-registration-secret"}
+    insecure = client.post("/pool/register", json={
+        "name": "insecure-worker", "url": "http://worker.example",
+        "daily_jobs": 5, "capabilities": ["faceswap-image"],
+    }, headers=headers)
+    assert insecure.status_code == 400
+    unsupported = client.post("/pool/register", json={
+        "name": "unsupported-worker", "url": "https://worker.example",
+        "daily_jobs": 5, "capabilities": ["unknown-engine"],
+    }, headers=headers)
+    assert unsupported.status_code == 400

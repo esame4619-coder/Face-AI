@@ -377,6 +377,7 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
 
 async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_type: str, data: dict[str, str]) -> tuple[bytes, str, str]:
     """Run Chatterbox through live voice-capable workers with quotas and failover."""
+    global _cursor
     workers = _workers("voice")
     if not workers:
         raise RuntimeError("No dynamic voice workers are configured")
@@ -384,7 +385,7 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
     errors = []
     async with _selection_lock:
         start = _cursor % len(active)
-        globals()["_cursor"] = (start + 1) % len(active)
+        _cursor = (start + 1) % len(active)
     ordered = active[start:] + active[:start]
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
@@ -415,6 +416,7 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
 
 async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
     """Submit, poll and download one ACE-Step task on a single music worker; fail over safely."""
+    global _cursor
     workers = _workers("songs")
     if not workers:
         raise RuntimeError("No dynamic music workers are configured")

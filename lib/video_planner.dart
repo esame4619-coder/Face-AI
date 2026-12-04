@@ -66,7 +66,7 @@ class _VideoPlannerPageState extends State<VideoPlannerPage> {
         'schemaVersion': 1,
         'id': DateTime.now().microsecondsSinceEpoch.toString(),
         'name': (decoded['name'] is String && (decoded['name'] as String).trim().isNotEmpty)
-            ? (decoded['name'] as String).trim().substring(0, (decoded['name'] as String).trim().length.clamp(0, 120))
+            ? (decoded['name'] as String).trim().substring(0, (decoded['name'] as String).trim().length.clamp(0, 120).toInt())
             : 'مشروع مستورد',
         'createdAt': DateTime.now().toIso8601String(),
         'updatedAt': DateTime.now().toIso8601String(),

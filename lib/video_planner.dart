@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -101,7 +102,7 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
       IconButton(tooltip:'تصدير JSON',onPressed:()async{await persist();final root=await getApplicationDocumentsDirectory();final id=p['id'].toString().replaceAll(RegExp('[^a-zA-Z0-9_-]'),'');await Share.shareXFiles([XFile(root.path+'/video_projects/'+id+'.json')],text:'مشروع فيديو: '+p['name']);},icon:const Icon(Icons.ios_share)),
     ]),floatingActionButton:FloatingActionButton.extended(onPressed:()=>editScene(),icon:const Icon(Icons.add),label:const Text('إضافة مشهد')),
     body:ListView(padding:const EdgeInsets.all(12),children:[
-      section('بيانات المشروع',[field('name'),field('targetAudience'),DropdownButtonFormField<String>(value:p['platform'],decoration:const InputDecoration(labelText:'المنصة'),items:['Reels / Shorts / TikTok','YouTube','فيديو أفقي','أخرى'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['platform']=v),DropdownButtonFormField<String>(value:p['aspectRatio'],decoration:const InputDecoration(labelText:'نسبة العرض'),items:['9:16','16:9','1:1'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['aspectRatio']=v)]),
+      section('بيانات المشروع',[field('name'),field('targetAudience'),DropdownButtonFormField<String>(initialValue:p['platform'],decoration:const InputDecoration(labelText:'المنصة'),items:['Reels / Shorts / TikTok','YouTube','فيديو أفقي','أخرى'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['platform']=v),DropdownButtonFormField<String>(initialValue:p['aspectRatio'],decoration:const InputDecoration(labelText:'نسبة العرض'),items:['9:16','16:9','1:1'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['aspectRatio']=v)]),
       section('1 • الفكرة والسيناريو',[for(final k in ['topic','message','title','hook','retention','cta'])field(k,lines:2)]),
       section('2 • Character Sheet وStyle Guide',[for(final k in ['character','appearance','clothing','location','palette','style'])field(k,lines:2)]),
       section('3 • المشاهد واللقطات',[Text(scenes.length.toString()+' مشهد • '+total.toString()+' ثانية'),for(var i=0;i<scenes.length;i++)Card(child:ListTile(leading:CircleAvatar(child:Text((i+1).toString())),title:Text(scenes[i]['title']??'مشهد'),subtitle:Text((scenes[i]['duration']??0).toString()+' ث • '+(scenes[i]['goal']??'')),onTap:()=>editScene(old:scenes[i]),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit'){editScene(old:scenes[i]);}else if(v=='delete'){setState(()=>scenes.removeAt(i));await persist();}else if(v=='up'&&i>0){setState(()=>scenes.insert(i-1,scenes.removeAt(i)));await persist();}else if(v=='down'&&i<scenes.length-1){setState(()=>scenes.insert(i+1,scenes.removeAt(i)));await persist();}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('تعديل')),PopupMenuItem(value:'up',child:Text('لأعلى')),PopupMenuItem(value:'down',child:Text('لأسفل')),PopupMenuItem(value:'delete',child:Text('حذف'))])))]),

@@ -310,7 +310,7 @@ class HomePage extends StatelessWidget {
   void openTool(BuildContext context, String type) {
     if (type == 'planner') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoPlannerPage()));
-    } else     if (type == 'faceswap') {
+    } else if (type == 'faceswap') {
       Navigator.push(
         context,
         MaterialPageRoute(

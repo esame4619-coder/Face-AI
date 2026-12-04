@@ -791,7 +791,11 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الحد الأقصى 30 صورة.')));
       return;
     }
-    setState(() => images = files);
+    setState(() {
+      images = files;
+      final maxSeconds = (90 / files.length).clamp(1.0, 8.0);
+      if (secondsPerImage > maxSeconds) secondsPerImage = maxSeconds;
+    });
   }
 
   Future<File?> pickOne(FileType type, List<String> extensions) async {
@@ -830,7 +834,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
       await output.writeAsBytes(response.bodyBytes, flush: true);
       if (!mounted) return;
       await Share.shareXFiles([XFile(output.path)], text: 'فيديو من استوديو الذكاء الاصطناعي');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفيديو وحفظه داخل أعمالي.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفيديو وحفظه داخل ملفات التطبيق.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إنشاء الفيديو: $error')));
     } finally {
@@ -879,11 +883,18 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
         ),
         const SizedBox(height: 16),
         Text('مدة عرض كل صورة: ${secondsPerImage.toStringAsFixed(1)} ثانية'),
-        Slider(value: secondsPerImage, min: 1, max: 8, divisions: 14, label: secondsPerImage.toStringAsFixed(1), onChanged: (v) => setState(() => secondsPerImage = v)),
+        Slider(
+          value: secondsPerImage,
+          min: 1,
+          max: (90 / (images.isEmpty ? 1 : images.length)).clamp(1.0, 8.0),
+          divisions: (90 / (images.isEmpty ? 1 : images.length)).clamp(1.0, 8.0) > 1 ? 10 : null,
+          label: secondsPerImage.toStringAsFixed(1),
+          onChanged: (v) => setState(() => secondsPerImage = v),
+        ),
         Text('المدة الإجمالية التقريبية: ${(images.length * secondsPerImage).round()} ثانية', style: const TextStyle(color: Colors.white60)),
         const SizedBox(height: 18),
         FilledButton.icon(
-          onPressed: images.isNotEmpty && !rendering ? render : null,
+          onPressed: images.isNotEmpty && images.length * secondsPerImage <= 90 && !rendering ? render : null,
           icon: rendering ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie_creation),
           label: Text(rendering ? 'جاري تركيب الفيديو...' : 'إنشاء الفيديو'),
         ),

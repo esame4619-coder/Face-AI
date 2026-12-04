@@ -60,5 +60,29 @@ class WorkerRegistryTests(unittest.TestCase):
             worker_registry.register_worker({**base, "url": "https://worker.example", "capabilities": ["anything"]}, "test-registration-secret")
 
 
+    def test_stale_worker_is_removed_from_live_pool(self):
+        os.environ["WORKER_HEARTBEAT_TTL_SECONDS"] = "30"
+        worker_registry.register_worker({
+            "name": "temporary-worker",
+            "url": "https://temporary.example",
+            "daily_jobs": 7,
+            "capabilities": ["faceswap-image"],
+        }, "test-registration-secret")
+        with worker_registry._connect() as db:
+            db.execute("UPDATE worker_registry SET last_seen=? WHERE name=?",
+                       ("2000-01-01T00:00:00+00:00", "temporary-worker"))
+        self.assertEqual(worker_registry.registered_workers("faceswap-image"), [])
+        self.assertEqual(worker_registry.registry_status()["online"], 0)
+
+    def test_registered_worker_requires_a_finite_daily_quota(self):
+        with self.assertRaises(ValueError):
+            worker_registry.register_worker({
+                "name": "unlimited-worker",
+                "url": "https://worker.example",
+                "daily_jobs": 0,
+                "capabilities": ["faceswap-image"],
+            }, "test-registration-secret")
+
+
 if __name__ == "__main__":
     unittest.main()

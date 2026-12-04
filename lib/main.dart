@@ -694,7 +694,16 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تبديل الوجوه بالفيديو')),
+      appBar: AppBar(
+        title: const Text('استوديو الفيديو'),
+        actions: [
+          IconButton(
+            tooltip: 'صناعة الشورتس',
+            icon: const Icon(Icons.video_library_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortsStudioPage())),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('اختار صورة الوجه البديل والفيديو اللي عايز تبدّل فيه وجه شخص محدد.', style: TextStyle(fontSize: 16)),
         const SizedBox(height: 12),
@@ -752,6 +761,134 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
           VideoProgressIndicator(player!, allowScrubbing: true),
           IconButton(onPressed: () => setState(() => player!.value.isPlaying ? player!.pause() : player!.play()), icon: Icon(player!.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 42)),
         ],
+      ]),
+    );
+  }
+}
+
+
+class ShortsStudioPage extends StatefulWidget {
+  const ShortsStudioPage({super.key});
+
+  @override
+  State<ShortsStudioPage> createState() => _ShortsStudioPageState();
+}
+
+class _ShortsStudioPageState extends State<ShortsStudioPage> {
+  List<File> images = [];
+  File? audioFile;
+  File? subtitleFile;
+  String aspect = '9:16';
+  double secondsPerImage = 3;
+  bool rendering = false;
+
+  Future<void> pickImages() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true);
+    if (result == null) return;
+    final files = result.paths.whereType<String>().map(File.new).toList();
+    if (files.isEmpty) return;
+    if (files.length > 30) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الحد الأقصى 30 صورة.')));
+      return;
+    }
+    setState(() => images = files);
+  }
+
+  Future<File?> pickOne(FileType type, List<String> extensions) async {
+    final result = await FilePicker.platform.pickFiles(type: type, allowedExtensions: extensions);
+    final path = result?.files.single.path;
+    return path == null ? null : File(path);
+  }
+
+  Future<void> render() async {
+    if (images.isEmpty || rendering) return;
+    setState(() => rendering = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var base = (prefs.getString('backend_url') ?? '').trim();
+      while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
+      if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
+      final key = (prefs.getString('backend_api_key') ?? '').trim();
+      final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
+      if (key.isNotEmpty) request.headers['Authorization'] = 'Bearer $key';
+      request.fields['aspect'] = aspect;
+      request.fields['seconds_per_image'] = secondsPerImage.toStringAsFixed(1);
+      for (final file in images) {
+        request.files.add(await http.MultipartFile.fromPath('images', file.path));
+      }
+      if (audioFile != null) request.files.add(await http.MultipartFile.fromPath('audio', audioFile!.path));
+      if (subtitleFile != null) request.files.add(await http.MultipartFile.fromPath('subtitles', subtitleFile!.path));
+      final streamed = await request.send().timeout(const Duration(minutes: 6));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode != 200 || !response.headers['content-type'].toString().contains('video/')) {
+        var detail = 'الخادم رد برمز ${response.statusCode}.';
+        try { final body = jsonDecode(response.body); if (body is Map && body['detail'] != null) detail = body['detail'].toString(); } catch (_) {}
+        throw Exception(detail);
+      }
+      final dir = await getApplicationDocumentsDirectory();
+      final output = File('${dir.path}/short_${DateTime.now().millisecondsSinceEpoch}.mp4');
+      await output.writeAsBytes(response.bodyBytes, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles([XFile(output.path)], text: 'فيديو من استوديو الذكاء الاصطناعي');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفيديو وحفظه داخل أعمالي.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إنشاء الفيديو: $error')));
+    } finally {
+      if (mounted) setState(() => rendering = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('صناعة الشورتس والريلز')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('ركّب فيديو قصير من صورك مع تعليق صوتي وترجمة SRT، من غير اشتراك في خدمة خارجية.', style: TextStyle(fontSize: 15)),
+        const SizedBox(height: 14),
+        Card(child: ListTile(
+          leading: const Icon(Icons.photo_library, color: Color(0xFF9B7BFA)),
+          title: const Text('اختيار الصور'),
+          subtitle: Text(images.isEmpty ? 'من صورة إلى 30 صورة' : 'تم اختيار ${images.length} صورة'),
+          trailing: const Icon(Icons.add),
+          onTap: pickImages,
+        )),
+        Card(child: ListTile(
+          leading: const Icon(Icons.mic, color: Color(0xFF9B7BFA)),
+          title: const Text('التعليق الصوتي أو الموسيقى'),
+          subtitle: Text(audioFile?.path.split('/').last ?? 'اختياري • MP3 أو WAV أو M4A'),
+          trailing: const Icon(Icons.upload_file),
+          onTap: () async { final f = await pickOne(FileType.audio, ['mp3', 'wav', 'm4a', 'aac', 'ogg']); if (f != null) setState(() => audioFile = f); },
+        )),
+        Card(child: ListTile(
+          leading: const Icon(Icons.subtitles, color: Color(0xFF9B7BFA)),
+          title: const Text('ملف الترجمة SRT'),
+          subtitle: Text(subtitleFile?.path.split('/').last ?? 'اختياري'),
+          trailing: const Icon(Icons.upload_file),
+          onTap: () async { final f = await pickOne(FileType.custom, ['srt']); if (f != null) setState(() => subtitleFile = f); },
+        )),
+        const SizedBox(height: 12),
+        const Text('مقاس الفيديو', style: TextStyle(fontWeight: FontWeight.bold)),
+        DropdownButtonFormField<String>(
+          value: aspect,
+          items: const [
+            DropdownMenuItem(value: '9:16', child: Text('رأسي • TikTok / Reels / Shorts')),
+            DropdownMenuItem(value: '16:9', child: Text('أفقي • YouTube')),
+            DropdownMenuItem(value: '1:1', child: Text('مربع • منشورات')),
+          ],
+          onChanged: (value) => setState(() => aspect = value ?? '9:16'),
+        ),
+        const SizedBox(height: 16),
+        Text('مدة عرض كل صورة: ${secondsPerImage.toStringAsFixed(1)} ثانية'),
+        Slider(value: secondsPerImage, min: 1, max: 8, divisions: 14, label: secondsPerImage.toStringAsFixed(1), onChanged: (v) => setState(() => secondsPerImage = v)),
+        Text('المدة الإجمالية التقريبية: ${(images.length * secondsPerImage).round()} ثانية', style: const TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: images.isNotEmpty && !rendering ? render : null,
+          icon: rendering ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie_creation),
+          label: Text(rendering ? 'جاري تركيب الفيديو...' : 'إنشاء الفيديو'),
+        ),
+        const SizedBox(height: 10),
+        const Text('ملاحظة: هذه النسخة تركّب الصور والصوت والترجمة باستخدام FFmpeg. توليد مشاهد جديدة من النص أو تحريك الوجه سيأتي بعد اختبار محركات مجانية مستقلة.', style: TextStyle(color: Colors.white54, fontSize: 12)),
       ]),
     );
   }

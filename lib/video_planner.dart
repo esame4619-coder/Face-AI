@@ -179,6 +179,85 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
       );
     }
   }
+  Future<void> showAssets() async {
+    final assets = (p['assets'] as List? ?? <dynamic>[])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text('أصول المشروع • ${assets.length}'),
+          content: SizedBox(
+            width: 520,
+            child: assets.isEmpty
+                ? const Text('لا توجد ملفات مرفقة. أرفق صورة أو صوتًا من قائمة أي مشهد.')
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: assets.length,
+                    itemBuilder: (context, index) {
+                      final asset = assets[index];
+                      final path = asset['path'] as String? ?? '';
+                      final file = File(path);
+                      final isImage = asset['type'] == 'image';
+                      return FutureBuilder<bool>(
+                        future: file.exists(),
+                        builder: (context, snapshot) {
+                          final exists = snapshot.data == true;
+                          return ListTile(
+                            leading: !exists
+                                ? const Icon(Icons.warning_amber, color: Colors.orange)
+                                : isImage
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Image.file(file, width: 48, height: 48, fit: BoxFit.cover),
+                                      )
+                                    : const Icon(Icons.audio_file),
+                            title: Text(asset['fileName']?.toString() ?? 'ملف مرفق'),
+                            subtitle: Text(!exists
+                                ? 'الملف مفقود من مساحة التطبيق'
+                                : '${isImage ? 'صورة' : 'صوت'} • مشهد ${asset['sceneId'] ?? '-'}'),
+                            trailing: IconButton(
+                              tooltip: 'إزالة الأصل',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                try {
+                                  if (await file.exists()) await file.delete();
+                                  for (final scene in scenes) {
+                                    if (scene['imageAsset'] == path) scene.remove('imageAsset');
+                                    if (scene['audioAsset'] == path) scene.remove('audioAsset');
+                                  }
+                                  assets.removeAt(index);
+                                  p['assets'] = assets;
+                                  await persist();
+                                  refresh(() {});
+                                  if (mounted) setState(() {});
+                                } catch (error) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(this.context).showSnackBar(
+                                      SnackBar(content: Text('تعذر حذف الأصل: $error')),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
   Future<void> editScene({Map<String,dynamic>? old}) async {
     final keys=['title','goal','visual','shot','camera','lighting','motion','imagePrompt','voiceover','screenText','duration'];
     final names=['عنوان المشهد','هدف المشهد','الوصف البصري','الشخصية ووضعيتها وتكوين اللقطة','زاوية وحركة الكاميرا','الإضاءة والمكان','برومبت التحريك','برومبت الصورة','التعليق الصوتي','النص على الشاشة','المدة بالثواني'];
@@ -192,6 +271,7 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
     return Scaffold(appBar:AppBar(title:const Text('محرر مشروع الفيديو'),actions:[
       IconButton(tooltip:'حفظ',onPressed:()async{await persist();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ المشروع')));},icon:const Icon(Icons.save)),
       IconButton(tooltip:'تصدير JSON',onPressed:()async{await persist();final root=await getApplicationDocumentsDirectory();final id=p['id'].toString().replaceAll(RegExp('[^a-zA-Z0-9_-]'),'');await Share.shareXFiles([XFile(root.path+'/video_projects/'+id+'.json')],text:'مشروع فيديو: '+p['name']);},icon:const Icon(Icons.ios_share)),
+    IconButton(tooltip:'إدارة الأصول',onPressed:showAssets,icon:const Icon(Icons.perm_media_outlined)),
     ]),floatingActionButton:FloatingActionButton.extended(onPressed:()=>editScene(),icon:const Icon(Icons.add),label:const Text('إضافة مشهد')),
     body:ListView(padding:const EdgeInsets.all(12),children:[
       section('بيانات المشروع',[field('name'),field('targetAudience'),DropdownButtonFormField<String>(initialValue:p['platform'],decoration:const InputDecoration(labelText:'المنصة'),items:['Reels / Shorts / TikTok','YouTube','فيديو أفقي','أخرى'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['platform']=v),DropdownButtonFormField<String>(initialValue:p['aspectRatio'],decoration:const InputDecoration(labelText:'نسبة العرض'),items:['9:16','16:9','1:1'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>p['aspectRatio']=v)]),

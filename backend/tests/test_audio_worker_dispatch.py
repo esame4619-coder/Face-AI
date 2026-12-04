@@ -132,3 +132,28 @@ def test_audio_dispatch_refuses_unsafe_ace_step_download_url(monkeypatch, tmp_pa
     import pytest
     with pytest.raises(RuntimeError, match="No music worker"):
         asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))
+
+
+def test_legacy_static_facefusion_workers_are_not_misrouted_to_audio(monkeypatch):
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([{
+        "name": "legacy-facefusion", "url": "https://facefusion.example",
+        "api_key": "secret", "daily_jobs": 7,
+    }]))
+    monkeypatch.delenv("POOL_DB_PATH", raising=False)
+    assert worker_pool._workers("faceswap-image")[0]["name"] == "legacy-facefusion"
+    assert worker_pool._workers("enhance")[0]["name"] == "legacy-facefusion"
+    assert worker_pool._workers("voice") == []
+    assert worker_pool._workers("songs") == []
+
+
+def test_voice_dispatch_returns_clear_error_when_all_workers_outside_rotation(monkeypatch, tmp_path):
+    setup_workers(monkeypatch, tmp_path, [
+        ("voice-scheduled-off", "voice", "https://voice-off.example"),
+    ])
+    from rotation_policy import scheduled_workers as original
+    monkeypatch.setattr(worker_pool, "scheduled_workers", lambda workers: ([], workers, [], []))
+    import pytest
+    with pytest.raises(RuntimeError, match="active rotation window"):
+        asyncio.run(worker_pool.dispatch_chatterbox(
+            b"reference", "ref.wav", "audio/wav", {"text": "hello", "language_id": "ar"}
+        ))

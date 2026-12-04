@@ -30,6 +30,7 @@ def setup_workers(monkeypatch, tmp_path, caps):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "audio-workers.sqlite3"))
     monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "audio-registry-secret")
     monkeypatch.delenv("WORKERS_JSON", raising=False)
+    worker_pool._cursor = 0
     for name, capability, url in caps:
         worker_registry.register_worker({
             "name": name, "url": url, "daily_jobs": 2,

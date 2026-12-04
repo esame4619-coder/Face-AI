@@ -23,7 +23,7 @@ _dispatch_slots = asyncio.Semaphore(4)
 _cursor = 0
 
 
-def _workers() -> list[dict[str, Any]]:
+def _workers(capability: str | None = None) -> list[dict[str, Any]]:
     raw = os.getenv("WORKERS_JSON", "").strip()
     if not raw:
         return []
@@ -61,7 +61,7 @@ def _workers() -> list[dict[str, Any]]:
     try:
         from worker_registry import registered_workers
         known = {item["name"] for item in result}
-        for item in registered_workers():
+        for item in registered_workers(capability):
             if item["name"] not in known:
                 result.append(item)
     except (ImportError, sqlite3.Error, OSError):
@@ -185,7 +185,7 @@ async def pool_status() -> dict[str, Any]:
 
 async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
     global _cursor
-    workers = _workers()
+    workers = _workers("faceswap-image")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -242,7 +242,7 @@ async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
 async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
     """Dispatch one enhancement job to a healthy worker with its EDSR/Pillow engine."""
     global _cursor
-    workers = _workers()
+    workers = _workers("enhance")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -283,7 +283,7 @@ async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
 async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_frame_number: int = 0, reference_face_position: int = 0) -> tuple[bytes, str]:
     """Dispatch one video face-swap job through the same quota and rotation pool."""
     global _cursor
-    workers = _workers()
+    workers = _workers("faceswap-video")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -336,7 +336,7 @@ async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_
 async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, Any], str]:
     """Ask an active worker to detect selectable faces in a video."""
     global _cursor
-    workers = _workers()
+    workers = _workers("video-detect")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)

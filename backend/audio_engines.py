@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import sqlite3
 from urllib.parse import urljoin
 
 import httpx
@@ -72,7 +73,7 @@ async def audio_engines_status():
             voice["dynamic_workers_available"] = True
         if registered_workers("songs"):
             music["dynamic_workers_available"] = True
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, sqlite3.Error):
         pass
     return {"voice_clone": voice, "music_generation": music}
 

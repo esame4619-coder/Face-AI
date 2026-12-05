@@ -38,8 +38,8 @@ void main() {
     );
     await tester.tap(tile);
     await tester.pumpAndSettle();
-    expect(find.text('استنساخ الصوت وحفظ WAV'), findsOneWidget);
-    expect(find.textContaining('يمكنك حفظ عينة الصوت'), findsOneWidget);
+    expect(find.text('توليد الكلام بالصوت المستنسخ وحفظ WAV'), findsOneWidget);
+    expect(find.textContaining('يمكنك حفظ عينة الصوت وإعدادات النموذج'), findsOneWidget);
   });
 
   testWidgets('song studio exposes project preparation controls', (tester) async {
@@ -68,7 +68,7 @@ void main() {
   testWidgets('voice changer exposes the three voice categories', (tester) async {
     useLargeViewport(tester);
     await tester.pumpWidget(const GeneralAI());
-    final tile = find.text('تغيير الأصوات');
+    final tile = find.text('النطق بصوت مستنسخ');
     await tester.scrollUntilVisible(
       tile,
       250,

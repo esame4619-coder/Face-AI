@@ -46,6 +46,21 @@ class ShortsEngineValidationTests(unittest.TestCase):
             shorts_engine.MAX_IMAGE_PIXELS = original_limit
 
 
+    def test_renders_a_real_mp4_when_ffmpeg_is_available(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        if shutil.which("ffmpeg") is None:
+            self.skipTest("FFmpeg is not installed in this test environment")
+        output = render_slideshow(
+            [png_bytes()],
+            aspect="1:1",
+            seconds_per_image=1.0,
+        )
+        self.assertGreater(len(output), 1000)
+        self.assertEqual(output[4:8], b"ftyp")
+
 
 if __name__ == "__main__":
     unittest.main()

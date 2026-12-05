@@ -149,15 +149,11 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
       final destination = File('${assetDir.path}/${p['id']}_${scene['id']}_${kind}_${DateTime.now().microsecondsSinceEpoch}.$extension');
       final assetKey = imageAsset ? 'imageAsset' : 'audioAsset';
       final previousPath = scene[assetKey] as String?;
-      if (previousPath != null) {
-        final previous = File(previousPath);
-        if (await previous.exists()) await previous.delete();
-        final currentAssets = (p['assets'] as List? ?? <dynamic>[]);
-        currentAssets.removeWhere((asset) => asset is Map && asset['path'] == previousPath);
-      }
+      // Copy the replacement first. If copying fails, the previous asset remains intact.
       await File(sourcePath).copy(destination.path);
       scene[assetKey] = destination.path;
       final currentAssets = (p['assets'] as List? ?? <dynamic>[]);
+      currentAssets.removeWhere((asset) => asset is Map && asset['path'] == previousPath);
       currentAssets.add(<String, dynamic>{
         'path': destination.path,
         'type': kind,
@@ -167,6 +163,10 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
       });
       p['assets'] = currentAssets;
       await persist();
+      if (previousPath != null) {
+        final previous = File(previousPath);
+        if (await previous.exists()) await previous.delete();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(imageAsset ? 'تم إرفاق صورة بالمشهد' : 'تم إرفاق ملف صوتي بالمشهد')),
@@ -262,7 +262,7 @@ class _VideoProjectEditorState extends State<VideoProjectEditor>{
     final keys=['title','goal','visual','shot','camera','lighting','motion','imagePrompt','voiceover','screenText','duration'];
     final names=['عنوان المشهد','هدف المشهد','الوصف البصري','الشخصية ووضعيتها وتكوين اللقطة','زاوية وحركة الكاميرا','الإضاءة والمكان','برومبت التحريك','برومبت الصورة','التعليق الصوتي','النص على الشاشة','المدة بالثواني'];
     final ctrls=<TextEditingController>[for(final k in keys)TextEditingController(text:(old?[k]??(k=='duration'?6:'' )).toString())];
-    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(title:Text(old==null?'إضافة مشهد':'تعديل المشهد'),content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[for(var i=0;i<keys.length;i++)Padding(padding:const EdgeInsets.only(bottom:9),child:TextField(controller:ctrls[i],maxLines:[2,3,6,7,8,9].contains(i)?3:1,decoration:InputDecoration(labelText:names[i],border:const OutlineInputBorder())))]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:(){final d=int.tryParse(ctrls.last.text);if(ctrls.first.text.trim().isEmpty||d==null||d<1||d>60)return;final m=<String,dynamic>{for(var i=0;i<keys.length-1;i++)keys[i]:ctrls[i].text,'duration':d,'id':old?['id']??DateTime.now().microsecondsSinceEpoch.toString()};Navigator.pop(ctx,m);},child:const Text('حفظ'))]));
+    final result=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(title:Text(old==null?'إضافة مشهد':'تعديل المشهد'),content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[for(var i=0;i<keys.length;i++)Padding(padding:const EdgeInsets.only(bottom:9),child:TextField(controller:ctrls[i],maxLines:[2,3,6,7,8,9].contains(i)?3:1,decoration:InputDecoration(labelText:names[i],border:const OutlineInputBorder())))]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),FilledButton(onPressed:(){final d=int.tryParse(ctrls.last.text);if(ctrls.first.text.trim().isEmpty||d==null||d<1||d>60)return;final m=<String,dynamic>{for(var i=0;i<keys.length-1;i++)keys[i]:ctrls[i].text,'duration':d,'id':old?['id']??DateTime.now().microsecondsSinceEpoch.toString(),if(old?['imageAsset'] is String)'imageAsset':old!['imageAsset'],if(old?['audioAsset'] is String)'audioAsset':old!['audioAsset']};Navigator.pop(ctx,m);},child:const Text('حفظ'))]));
     for(final c in ctrls){c.dispose();}if(result==null)return;
     setState((){if(old==null){scenes.add(result);}else{final i=scenes.indexWhere((s)=>s['id']==old['id']);if(i>=0)scenes[i]=result;}});await persist();
   }

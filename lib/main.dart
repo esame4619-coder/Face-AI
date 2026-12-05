@@ -1319,6 +1319,10 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         try { message = (jsonDecode(response.body) as Map)['detail']?.toString() ?? message; } catch (_) {}
         throw Exception(message);
       }
+      final mediaType = response.headers['content-type']?.split(';').first.trim().toLowerCase() ?? '';
+      if (response.bodyBytes.isEmpty || !mediaType.startsWith('audio/')) {
+        throw Exception('محرك تحويل الصوت لم يُرجع ملفًا صوتيًا صالحًا.');
+      }
       final directory = await getApplicationDocumentsDirectory();
       final output = File('${directory.path}/changed_voice_${DateTime.now().millisecondsSinceEpoch}.mp3');
       await output.writeAsBytes(response.bodyBytes, flush: true);

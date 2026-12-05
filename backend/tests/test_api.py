@@ -976,11 +976,12 @@ def test_shorts_render_api_rejects_invalid_image_duration(monkeypatch):
 
 def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setattr(main, "render_slideshow", lambda *_args: pytest.fail("invalid subtitles must be rejected before FFmpeg"))
     response = client.post(
         "/api/shorts/render",
         files=[
             ("images", ("one.png", make_png(), "image/png")),
-            ("subtitles", ("captions.srt", bytes.fromhex("fffe"), "application/x-subrip")),
+            ("subtitles", ("captions.srt", b"\\xff\\xfe", "application/x-subrip")),
         ],
     )
     assert response.status_code == 400

@@ -68,7 +68,7 @@ void main() {
   testWidgets('voice changer exposes the three voice categories', (tester) async {
     useLargeViewport(tester);
     await tester.pumpWidget(const GeneralAI());
-    final tile = find.text('النطق بصوت مستنسخ');
+    final tile = find.text('تغيير الأصوات');
     await tester.scrollUntilVisible(
       tile,
       250,

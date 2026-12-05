@@ -361,3 +361,69 @@ def test_dispatch_enhance_rotates_and_counts_one_job(monkeypatch, tmp_path):
     assert worker_name == "worker-a"
     assert engine == "EDSR-x2"
     assert worker_pool._used_today("worker-a") == 1
+
+
+def test_dynamic_worker_capability_routing_and_failover(monkeypatch, tmp_path):
+    import asyncio
+    import worker_registry
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "dynamic.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "registry-secret")
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+    worker_registry.register_worker({
+        "name": "dynamic-image-a",
+        "url": "https://dynamic-a.example",
+        "daily_jobs": 3,
+        "capabilities": ["faceswap-image"],
+    }, "registry-secret")
+    worker_registry.register_worker({
+        "name": "dynamic-video-only",
+        "url": "https://dynamic-video.example",
+        "daily_jobs": 3,
+        "capabilities": ["faceswap-video"],
+    }, "registry-secret")
+
+    assert [w["name"] for w in worker_pool._workers("faceswap-image")] == ["dynamic-image-a"]
+    assert [w["name"] for w in worker_pool._workers("faceswap-video")] == ["dynamic-video-only"]
+
+    worker_registry.register_worker({
+        "name": "dynamic-image-b",
+        "url": "https://dynamic-b.example",
+        "daily_jobs": 3,
+        "capabilities": ["faceswap-image"],
+    }, "registry-secret")
+
+    attempted = []
+    class Response:
+        def __init__(self, status_code=200, content=b"", payload=None):
+            self.status_code = status_code
+            self.is_success = 200 <= status_code < 300
+            self.content = content
+            self._payload = payload or {}
+        def json(self):
+            return self._payload
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def get(self, url, **_kwargs):
+            return Response(payload={"status": "online"})
+        async def post(self, url, **_kwargs):
+            attempted.append(url)
+            if "dynamic-a.example" in url:
+                return Response(status_code=503)
+            return Response(content=b"dynamic-worker-result")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **_kwargs: Client())
+    worker_pool._cursor = 0
+    result, name = asyncio.run(worker_pool.dispatch_faceswap(b"source", b"target"))
+
+    assert result == b"dynamic-worker-result"
+    assert name == "dynamic-image-b"
+    assert attempted == [
+        "https://dynamic-a.example/api/faceswap",
+        "https://dynamic-b.example/api/faceswap",
+    ]
+    assert worker_pool._used_today("dynamic-image-a") == 1
+    assert worker_pool._used_today("dynamic-image-b") == 1
+    assert worker_pool._used_today("dynamic-video-only") == 0

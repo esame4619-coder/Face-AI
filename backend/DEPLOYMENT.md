@@ -112,7 +112,7 @@
 - شغّل الحاوية على مضيف NVIDIA يدعم CUDA 12.4، واضبط `WORKER_API_KEY` كسر قوي.
 - المتغير `CHATTERBOX_MODEL_VARIANT` افتراضيًا `v3`.
 - افحص العامل عبر `/health`. أول طلب قد يستغرق وقتًا لتنزيل الأوزان وتحميل النموذج.
-- على المدير اضبط `CHATTERBOX_URL=https://<voice-worker>` و`CHATTERBOX_API_KEY=<same-worker-key>`.
+- يمكن تشغيل العامل عبر دفتر `deploy/Chatterbox-Voice-Worker-Colab.ipynb` الذي يفتح HTTPS ويسجل نفسه تلقائيًا بقدرة `voice` ويرسل heartbeat كل 45 ثانية. أو اضبط على المدير `CHATTERBOX_URL=https://<voice-worker>` و`CHATTERBOX_API_KEY=<same-worker-key>` كمسار ثابت احتياطي.
 - المسار الذي يستخدمه التطبيق هو `POST /api/voice-clone` مع `reference_audio`, `text`, و`language=ar` أو `en`. الحد الأقصى للنص 300 حرف وللعينة 30MB.
 - يجب أن تكون العينة بصوت يملكه المستخدم أو لديه إذن صريح باستخدامه. اختبر اللهجة المصرية وجودة العينة قبل الاعتماد الإنتاجي.
 
@@ -125,6 +125,22 @@
 - المدة الافتراضية الحالية 90 ثانية، ويمكن للخادم قبول 10–600 ثانية. مهلة الطلب 15 دقيقة تقريبًا والحد الأقصى للملف الناتج 100MB.
 - اختبر غناء الكلمات العربية باللهجة المصرية، لأن دعم الكلمات متعددة اللغات لا يضمن وحده جودة الأداء الغنائي باللهجة.
 
+### تسجيل عامل ACE-Step ديناميكيًا
+
+إذا كان خادم ACE-Step يعمل بالفعل على عنوان HTTPS، يمكن تسجيله بدل ضبط `ACESTEP_URL` ثابتًا:
+```bash
+curl -X POST "$MANAGER_URL/pool/register" \
+  -H "Content-Type: application/json" \
+  -H "X-Worker-Registration-Token: $WORKER_REGISTRATION_TOKEN" \
+  -d '{"name":"ace-step-1","url":"https://<ace-step-worker>","api_key":"<worker-api-key>","daily_jobs":7,"capabilities":["songs"]}'
+```
+أرسل كل 45 ثانية طلب `POST $MANAGER_URL/pool/workers/ace-step-1/heartbeat` مع ترويسة `X-Worker-Registration-Token`. إذا توقف heartbeat لأكثر من `WORKER_HEARTBEAT_TTL_SECONDS` (180 ثانية افتراضيًا)، يستبعد المدير العامل تلقائيًا. لا تستخدم اسمًا واحدًا لعاملين مختلفين في الوقت نفسه. تأكد أن خادم ACE-Step يعيد ملف الصوت من نفس نطاق HTTPS الذي سُجل به العامل؛ المدير يرفض روابط الملفات الخارجية.
+
 ### الحالة
 
 `GET /api/audio-engines/status` (يتطلب مفتاح المدير إذا كان `API_KEY` مضبوطًا) يعرض هل تم ضبط عناوين المحركات فقط؛ لا يعني ذلك أن العامل حي أو أن النموذج محمّل. العامل لا يُعد جاهزًا إلا بعد فحص `/health` وتجربة توليد صوت حقيقي.
+
+
+## التسجيل الديناميكي من دفتر Colab
+
+على المدير اضبط `WORKER_REGISTRATION_TOKEN` برمز عشوائي طويل، واحفظ `POOL_DB_PATH` على تخزين دائم. في دفتر `AI-Studio-Manager-Colab` اختر صفر عمال يدويين إذا كنت ستستخدم التسجيل الديناميكي، ثم شارك الرمز مع دفاتر العمال بشكل آمن فقط. دفتر FaceFusion Worker يطلب رابط المدير ورمز التسجيل واسم العامل والحصة اليومية، ثم يسجل عنوان HTTPS ومفتاح العامل والقدرات `faceswap-image` و`faceswap-video` و`video-detect` و`enhance`، ويرسل heartbeat كل 45 ثانية. العامل الذي يتوقف عن إرسال heartbeat يُستبعد بعد `WORKER_HEARTBEAT_TTL_SECONDS` (افتراضي 180 ثانية). لا تضع رمز التسجيل في المستودع أو في إعدادات التطبيق.

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:face_ai/main.dart';
 
@@ -15,10 +16,10 @@ void main() {
 
   testWidgets('Arabic home screen starts successfully', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     await tester.pumpAndSettle();
 
-    expect(find.text('استوديو الذكاء الاصطناعي'), findsWidgets);
+    expect(find.text('General AI'), findsWidgets);
     expect(find.text('عالمك الإبداعي بين إيديك'), findsOneWidget);
     expect(find.text('أدواتك الإبداعية'), findsOneWidget);
     expect(find.text('تبديل الوجوه'), findsOneWidget);
@@ -28,7 +29,7 @@ void main() {
 
   testWidgets('voice cloning screen can be opened', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('استنساخ الأصوات');
     await tester.scrollUntilVisible(
       tile,
@@ -37,13 +38,17 @@ void main() {
     );
     await tester.tap(tile);
     await tester.pumpAndSettle();
-    expect(find.text('استنساخ الصوت وحفظ WAV'), findsOneWidget);
-    expect(find.textContaining('يمكنك حفظ عينة الصوت'), findsOneWidget);
+    expect(find.text('توليد الكلام بالصوت المستنسخ وحفظ WAV'), findsOneWidget);
+    expect(find.textContaining('يمكنك حفظ عينة الصوت وإعدادات النموذج'), findsOneWidget);
+    expect(find.text('اسم نموذج الصوت'), findsOneWidget);
+    expect(find.text('لغة النطق'), findsOneWidget);
+    expect(find.textContaining('موافقة صاحب الصوت'), findsOneWidget);
+    expect(find.textContaining('النص الذي تريد أن يقرأه الصوت'), findsOneWidget);
   });
 
   testWidgets('song studio exposes project preparation controls', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('صناعة الأغاني');
     await tester.scrollUntilVisible(
       tile,
@@ -66,7 +71,7 @@ void main() {
 
   testWidgets('voice changer exposes the three voice categories', (tester) async {
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     final tile = find.text('تغيير الأصوات');
     await tester.scrollUntilVisible(
       tile,
@@ -78,11 +83,39 @@ void main() {
     expect(find.text('نوع الصوت البديل'), findsOneWidget);
     expect(find.text('تحويل الصوت وحفظ MP3'), findsOneWidget);
   });
+  testWidgets('video planner opens from the main tools list', (tester) async {
+    useLargeViewport(tester);
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => '/tmp/face_ai_test_documents',
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const GeneralAI());
+    final tile = find.text('مساعد صناعة الفيديو');
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(tile);
+    // The planner may keep an indeterminate progress animation alive while
+    // loading local projects, so advance the route without waiting for global
+    // animation settlement.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('مساعد صناعة الفيديو'), findsOneWidget);
+    expect(find.text('مشروع جديد'), findsOneWidget);
+  });
+
   testWidgets('server connection controls are available for the server-linking phase', (tester) async {
     // Keep the settings test independent of Android/iOS preference channels.
     SharedPreferences.setMockInitialValues({});
     useLargeViewport(tester);
-    await tester.pumpWidget(const MohtarifAI());
+    await tester.pumpWidget(const GeneralAI());
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 

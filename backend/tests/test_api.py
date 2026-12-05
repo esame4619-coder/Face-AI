@@ -737,3 +737,252 @@ def test_song_generation_submits_polls_and_downloads_mp3(monkeypatch):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("audio/mpeg")
     assert response.content == b"ID3-test-mp3"
+
+
+def test_dynamic_worker_registration_and_heartbeat_api(monkeypatch, tmp_path):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "api-registration-secret")
+    payload = {
+        "name": "api-worker-1",
+        "url": "https://api-worker.example",
+        "daily_jobs": 5,
+        "capabilities": ["faceswap-image", "enhance"],
+    }
+    denied = client.post("/pool/register", json=payload,
+                         headers={"X-Worker-Registration-Token": "wrong"})
+    assert denied.status_code == 401
+
+    registered = client.post("/pool/register", json=payload,
+                              headers={"X-Worker-Registration-Token": "api-registration-secret"})
+    assert registered.status_code == 200
+    assert registered.json()["registered"] is True
+
+    heartbeat = client.post(
+        "/pool/workers/api-worker-1/heartbeat",
+        headers={"X-Worker-Registration-Token": "api-registration-secret"},
+    )
+    assert heartbeat.status_code == 200
+    assert heartbeat.json()["heartbeat"] == "accepted"
+
+    monkeypatch.delenv("API_KEY", raising=False)
+    status = client.get("/pool/registry")
+    assert status.status_code == 200
+    assert status.json()["registered"] == 1
+    assert status.json()["online"] == 1
+
+
+def test_dynamic_worker_registration_rejects_http_and_invalid_capability(monkeypatch, tmp_path):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-invalid-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "api-registration-secret")
+    headers = {"X-Worker-Registration-Token": "api-registration-secret"}
+    insecure = client.post("/pool/register", json={
+        "name": "insecure-worker", "url": "http://worker.example",
+        "daily_jobs": 5, "capabilities": ["faceswap-image"],
+    }, headers=headers)
+    assert insecure.status_code == 400
+    unsupported = client.post("/pool/register", json={
+        "name": "unsupported-worker", "url": "https://worker.example",
+        "daily_jobs": 5, "capabilities": ["unknown-engine"],
+    }, headers=headers)
+    assert unsupported.status_code == 400
+
+
+def test_audio_engine_status_reports_dynamic_worker_capabilities(monkeypatch, tmp_path):
+    import worker_registry
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "dynamic-audio-status.sqlite3"))
+    monkeypatch.delenv("CHATTERBOX_URL", raising=False)
+    monkeypatch.delenv("ACESTEP_URL", raising=False)
+    monkeypatch.setattr(
+        worker_registry, "registered_workers",
+        lambda capability=None: [{"name": "voice-1"}] if capability == "voice" else (
+            [{"name": "songs-1"}] if capability == "songs" else []
+        ),
+    )
+    response = client.get("/api/audio-engines/status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["voice_clone"]["dynamic_workers_available"] is True
+    assert payload["music_generation"]["dynamic_workers_available"] is True
+    assert payload["voice_clone"]["online"] is False
+    assert payload["music_generation"]["online"] is False
+
+
+def test_voice_clone_api_uses_dynamic_worker_dispatch(monkeypatch):
+    import audio_engines
+    async def fake_dispatch(*_args):
+        return b"dynamic-voice-bytes", "voice-worker-1", "audio/wav"
+    monkeypatch.setattr(audio_engines, "has_workers", lambda capability: capability == "voice")
+    monkeypatch.setattr(audio_engines, "dispatch_chatterbox", fake_dispatch)
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار", "language": "ar", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"reference", "audio/wav")},
+    )
+    assert response.status_code == 200
+    assert response.content == b"dynamic-voice-bytes"
+    assert response.headers["x-worker-name"] == "voice-worker-1"
+
+
+def test_song_generation_api_uses_dynamic_worker_dispatch(monkeypatch):
+    import audio_engines
+    async def fake_dispatch(_payload):
+        return b"dynamic-mp3-bytes", "song-worker-1"
+    monkeypatch.setattr(audio_engines, "has_workers", lambda capability: capability == "songs")
+    monkeypatch.setattr(audio_engines, "dispatch_ace_step", fake_dispatch)
+    response = client.post(
+        "/api/generate-song",
+        data={
+            "prompt": "أغنية مصرية حزينة", "lyrics": "كلمات", "genre": "شعبي",
+            "mood": "شجن", "language": "مصري", "voice_type": "رجل", "duration": "90",
+        },
+    )
+    assert response.status_code == 200
+    assert response.content == b"dynamic-mp3-bytes"
+    assert response.headers["x-worker-name"] == "song-worker-1"
+
+
+def test_static_song_generation_rejects_cross_origin_audio_download(monkeypatch):
+    import audio_engines
+
+    class FakeResponse:
+        def __init__(self, payload=None, content=b"", headers=None):
+            self.status_code = 200
+            self._payload = payload or {}
+            self.content = content
+            self.headers = headers or {}
+            self.text = ""
+        def json(self): return self._payload
+        def raise_for_status(self): return None
+
+    class FakeClient:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                return FakeResponse(payload={"data": {"task_id": "unsafe-task"}})
+            return FakeResponse(payload={"data": [{
+                "status": 1, "result": '[{"file":"https://evil.example/steal.mp3"}]'
+            }]})
+        async def get(self, url, **kwargs):
+            raise AssertionError("cross-origin URL must be rejected before download")
+
+    monkeypatch.setattr(audio_engines, "has_workers", lambda _capability: False)
+    monkeypatch.setenv("ACESTEP_URL", "https://music.example")
+    monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    async def no_sleep(_seconds): return None
+    monkeypatch.setattr(audio_engines.asyncio, "sleep", no_sleep)
+    response = client.post(
+        "/api/generate-song",
+        data={"prompt": "test song", "lyrics": "test", "duration": "30"},
+    )
+    assert response.status_code == 502
+    assert "غير آمن" in response.json()["detail"]
+
+
+def test_audio_url_rejects_malformed_port():
+    import pytest
+    from fastapi import HTTPException
+    from audio_engines import _resolve_audio_url
+
+    with pytest.raises(HTTPException) as error:
+        _resolve_audio_url("https://music.example", "https://music.example:invalid/song.mp3")
+    assert error.value.status_code == 502
+
+
+def test_shorts_render_api_returns_mp4_and_forwards_optional_assets(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    captured = {}
+
+    def fake_render(images, audio, subtitles, aspect, seconds_per_image):
+        captured.update(
+            images=images, audio=audio, subtitles=subtitles,
+            aspect=aspect, seconds_per_image=seconds_per_image,
+        )
+        return b"fake-mp4-content"
+
+    monkeypatch.setattr(main, "render_slideshow", fake_render)
+    response = client.post(
+        "/api/shorts/render",
+        data={"aspect": "16:9", "seconds_per_image": "2.5"},
+        files=[
+            ("images", ("one.png", make_png(), "image/png")),
+            ("images", ("two.png", make_png(), "image/png")),
+            ("audio", ("voice.mp3", b"audio-data", "audio/mpeg")),
+            ("subtitles", ("captions.srt", b"1\n00:00:00,000 --> 00:00:02,000\nHello\n", "application/x-subrip")),
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.content == b"fake-mp4-content"
+    assert response.headers["content-type"].startswith("video/mp4")
+    assert captured["images"] == [make_png(), make_png()]
+    assert captured["audio"] == b"audio-data"
+    assert captured["subtitles"].startswith(b"1\n")
+    assert captured["aspect"] == "16:9"
+    assert captured["seconds_per_image"] == 2.5
+
+
+def test_shorts_render_api_requires_api_key_when_configured(monkeypatch):
+    monkeypatch.setenv("API_KEY", "shorts-secret")
+    response = client.post(
+        "/api/shorts/render",
+        files=[("images", ("one.png", make_png(), "image/png"))],
+    )
+    assert response.status_code == 401
+    assert "مفتاح الوصول" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_more_than_thirty_images(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    files = [
+        ("images", (f"image-{index}.png", make_png(), "image/png"))
+        for index in range(31)
+    ]
+    response = client.post("/api/shorts/render", files=files)
+    assert response.status_code == 400
+
+
+def test_shorts_render_api_rejects_empty_image_upload(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        files=[("images", ("empty.png", b"", "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "فارغة" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_unsupported_aspect(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        data={"aspect": "4:3"},
+        files=[("images", ("one.png", make_png(), "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "نسبة العرض" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_invalid_image_duration(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        data={"seconds_per_image": "0.5"},
+        files=[("images", ("one.png", make_png(), "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "مدة كل صورة" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setattr(main, "render_slideshow", lambda *_args: pytest.fail("invalid subtitles must be rejected before FFmpeg"))
+    response = client.post(
+        "/api/shorts/render",
+        files=[
+            ("images", ("one.png", make_png(), "image/png")),
+            ("subtitles", ("captions.srt", b"\xff\xfe", "application/x-subrip")),
+        ],
+    )
+    assert response.status_code == 400
+    assert "UTF-8" in response.json()["detail"]

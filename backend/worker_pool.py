@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 
 import httpx
 from rotation_policy import scheduled_workers, next_rotation_transition
@@ -23,14 +23,15 @@ _dispatch_slots = asyncio.Semaphore(4)
 _cursor = 0
 
 
-def _workers() -> list[dict[str, Any]]:
+def _workers(capability: str | None = None) -> list[dict[str, Any]]:
     raw = os.getenv("WORKERS_JSON", "").strip()
     if not raw:
-        return []
-    try:
-        items = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("WORKERS_JSON must contain a valid JSON array") from exc
+        items = []
+    else:
+        try:
+            items = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("WORKERS_JSON must contain a valid JSON array") from exc
     if not isinstance(items, list):
         raise RuntimeError("WORKERS_JSON must be a JSON array")
     result = []
@@ -49,14 +50,40 @@ def _workers() -> list[dict[str, Any]]:
         )
         if not (secure_url or loopback_url or internal_http):
             continue
+        raw_capabilities = item.get("capabilities")
+        # Backward compatibility: older WORKERS_JSON entries were FaceFusion workers.
+        # Do not accidentally advertise them as voice/music workers.
+        capabilities = (
+            [str(value).strip().lower() for value in raw_capabilities]
+            if isinstance(raw_capabilities, list)
+            else ["faceswap-image", "faceswap-video", "video-detect", "enhance"]
+        )
+        if capability is not None and capability not in capabilities:
+            continue
         result.append({
             "name": str(item["name"]),
             "url": url,
             "api_key": str(item.get("api_key", "")),
             "daily_jobs": max(0, int(item.get("daily_jobs", 0))),
             "rotation": item.get("rotation", {}) if isinstance(item.get("rotation", {}), dict) else {},
+            "capabilities": capabilities,
         })
+    # Dynamically registered workers are merged with the explicit static list.
+    # A heartbeat older than WORKER_HEARTBEAT_TTL_SECONDS is treated as stale.
+    try:
+        from worker_registry import registered_workers
+        known = {item["name"] for item in result}
+        for item in registered_workers(capability):
+            if item["name"] not in known:
+                result.append(item)
+    except (ImportError, sqlite3.Error, OSError):
+        pass
     return result
+
+
+def has_workers(capability: str | None = None) -> bool:
+    """Return whether at least one configured or live worker can serve a capability."""
+    return bool(_workers(capability))
 
 
 def _db_path() -> str:
@@ -175,7 +202,7 @@ async def pool_status() -> dict[str, Any]:
 
 async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
     global _cursor
-    workers = _workers()
+    workers = _workers("faceswap-image")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -232,7 +259,7 @@ async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
 async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
     """Dispatch one enhancement job to a healthy worker with its EDSR/Pillow engine."""
     global _cursor
-    workers = _workers()
+    workers = _workers("enhance")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -273,7 +300,7 @@ async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
 async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_frame_number: int = 0, reference_face_position: int = 0) -> tuple[bytes, str]:
     """Dispatch one video face-swap job through the same quota and rotation pool."""
     global _cursor
-    workers = _workers()
+    workers = _workers("faceswap-video")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -326,7 +353,7 @@ async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_
 async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, Any], str]:
     """Ask an active worker to detect selectable faces in a video."""
     global _cursor
-    workers = _workers()
+    workers = _workers("video-detect")
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
@@ -357,3 +384,129 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could detect faces. " + "; ".join(errors[-3:]))
+
+
+async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_type: str, data: dict[str, str]) -> tuple[bytes, str, str]:
+    """Run Chatterbox through live voice-capable workers with quotas and failover."""
+    global _cursor
+    workers = _workers("voice")
+    if not workers:
+        raise RuntimeError("No dynamic voice workers are configured")
+    active, _, _, _ = scheduled_workers(workers)
+    if not active:
+        raise RuntimeError("No voice workers are inside an active rotation window")
+    errors = []
+    async with _selection_lock:
+        start = _cursor % len(active)
+        _cursor = (start + 1) % len(active)
+    ordered = active[start:] + active[:start]
+    async with _dispatch_slots:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
+            for worker in ordered[:_MAX_FAILOVER]:
+                headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
+                try:
+                    health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
+                    if not health.is_success or health.json().get("status") != "online":
+                        errors.append(f"{worker['name']}: unhealthy")
+                        continue
+                    if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    response = await client.post(
+                        worker["url"] + "/generate",
+                        data=data,
+                        files={"reference_audio": (filename, reference_audio, content_type)},
+                        headers=headers,
+                    )
+                    media_type = response.headers.get("content-type", "application/octet-stream").split(";")[0]
+                    if response.is_success and response.content and media_type.startswith("audio/"):
+                        return response.content, worker["name"], media_type
+                    errors.append(f"{worker['name']}: HTTP {response.status_code} or invalid audio")
+                except Exception as exc:
+                    errors.append(f"{worker['name']}: {type(exc).__name__}")
+    raise RuntimeError("No voice worker could process this request. " + "; ".join(errors[-3:]))
+
+
+async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
+    """Submit, poll and download one ACE-Step task on a single music worker; fail over safely."""
+    global _cursor
+    workers = _workers("songs")
+    if not workers:
+        raise RuntimeError("No dynamic music workers are configured")
+    active, _, _, _ = scheduled_workers(workers)
+    if not active:
+        raise RuntimeError("No music workers are inside an active rotation window")
+    errors = []
+    async with _selection_lock:
+        start = _cursor % len(active)
+        _cursor = (start + 1) % len(active)
+    ordered = active[start:] + active[:start]
+    async with _dispatch_slots:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
+            for worker in ordered[:_MAX_FAILOVER]:
+                base = worker["url"].rstrip("/")
+                headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
+                try:
+                    health = await client.get(base + "/health", headers=headers, timeout=8.0)
+                    if not health.is_success or health.json().get("status") != "online":
+                        errors.append(f"{worker['name']}: unhealthy")
+                        continue
+                    if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    submitted = await client.post(base + "/release_task", json=payload, headers=headers)
+                    submitted.raise_for_status()
+                    task_id = (submitted.json().get("data") or {}).get("task_id")
+                    if not task_id:
+                        raise RuntimeError("ACE-Step did not return task_id")
+                    deadline = asyncio.get_running_loop().time() + _REQUEST_TIMEOUT - 15
+                    task_result = None
+                    while asyncio.get_running_loop().time() < deadline:
+                        await asyncio.sleep(5)
+                        queried = await client.post(
+                            base + "/query_result",
+                            json={"task_id_list": [task_id]},
+                            headers=headers,
+                        )
+                        queried.raise_for_status()
+                        entries = queried.json().get("data") or []
+                        if not entries:
+                            continue
+                        entry = entries[0]
+                        if entry.get("status") == 2:
+                            raise RuntimeError("ACE-Step task failed")
+                        if entry.get("status") == 1:
+                            raw = entry.get("result", "[]")
+                            try:
+                                parsed = json.loads(raw) if isinstance(raw, str) else raw
+                            except json.JSONDecodeError:
+                                parsed = []
+                            task_result = parsed[0] if isinstance(parsed, list) and parsed else parsed if isinstance(parsed, dict) else None
+                            break
+                    if not task_result or not task_result.get("file"):
+                        raise TimeoutError("ACE-Step task timed out or returned no file")
+                    audio_url = urljoin(base + "/", str(task_result["file"]))
+                    # Never allow a worker to redirect the manager to an unrelated host.
+                    from urllib.parse import urlparse
+                    parsed_audio = urlparse(audio_url)
+                    parsed_base = urlparse(base)
+                    if (
+                        parsed_audio.scheme != parsed_base.scheme
+                        or parsed_audio.hostname != parsed_base.hostname
+                        or parsed_audio.port != parsed_base.port
+                        or parsed_audio.username
+                        or parsed_audio.password
+                    ):
+                        raise RuntimeError("ACE-Step returned an unsafe audio URL")
+                    audio = await client.get(audio_url, headers=headers)
+                    audio.raise_for_status()
+                    media_type = audio.headers.get("content-type", "audio/mpeg").split(";")[0]
+                    if not audio.content or len(audio.content) > _MAX_AUDIO_RESULT_BYTES or not (media_type.startswith("audio/") or media_type == "application/octet-stream"):
+                        raise RuntimeError("ACE-Step returned invalid audio")
+                    return audio.content, worker["name"]
+                except Exception as exc:
+                    errors.append(f"{worker['name']}: {type(exc).__name__}")
+    raise RuntimeError("No music worker could process this request. " + "; ".join(errors[-3:]))
+
+
+_MAX_AUDIO_RESULT_BYTES = 100 * 1024 * 1024

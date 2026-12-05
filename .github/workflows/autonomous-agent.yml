@@ -1,0 +1,94 @@
+name: Autonomous General AI Developer
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 1 * * *"
+
+concurrency:
+  group: general-ai-autonomous-developer
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  develop:
+    # The scheduled run works after this workflow reaches the default branch.
+    # Manual runs can be started from the development branch as well.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Require free Gemini API key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Add GEMINI_API_KEY in repository Settings > Secrets and variables > Actions. Use a key with an available free quota; this workflow does not purchase services."
+            exit 1
+          fi
+
+      - name: Checkout current development work
+        uses: actions/checkout@v4
+        with:
+          ref: feature/shorts-studio-research
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git identity and create isolated work branch
+        id: branch
+        run: |
+          git config user.name "general-ai-autonomous-agent"
+          git config user.email "actions@users.noreply.github.com"
+          BRANCH="agent/general-ai-${GITHUB_RUN_ID}"
+          git switch -c "$BRANCH"
+          echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Gemini CLI
+        run: npm install --global @google/gemini-cli
+
+      - name: Develop one safe, testable improvement
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cat > /tmp/agent-prompt.txt <<'PROMPT'
+          You are the autonomous coding engineer for this existing General AI Android project.
+          First read AGENTS.md completely, inspect git status, recent commits, source, and tests.
+          Preserve the existing application and all six existing tools. Never scaffold or replace the app.
+          Work on exactly ONE highest-priority incomplete, bounded task that can be safely completed now.
+          Prioritize a real end-to-end reference-sample voice cloning workflow only after auditing the actual backend contract; otherwise fix the most important verified build/test defect.
+          Do not claim model inference works unless you actually execute a real inference test.
+          Do not add paid APIs, paid hosting, GPU services, subscriptions, secrets, or credentials.
+          Do not change repository secrets, permissions, main branch, or delete data.
+          Implement the task, add/update focused tests, run the relevant tests and report exact results.
+          If a required external credential, hardware, model weight, or unavailable service blocks completion, do not fake it: make no speculative code changes and explain the blocker.
+          Keep the diff small. Do not modify unrelated files. Do not merge anything.
+          PROMPT
+          gemini --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
+
+      - name: Commit and open/update a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ steps.branch.outputs.name }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Agent made no file changes; no PR created."
+            exit 0
+          fi
+          git add -A
+          git commit -m "Autonomous agent: verified project improvement"
+          git push --set-upstream origin "$BRANCH_NAME"
+          gh pr create \
+            --repo "${GITHUB_REPOSITORY}" \
+            --base "feature/shorts-studio-research" \
+            --head "$BRANCH_NAME" \
+            --title "Autonomous General AI improvement" \
+            --body "Automated, isolated change. Review the diff and exact test results before merging. No automatic merge is performed." \
+            || echo "A PR may already exist for this branch; inspect the PR list."

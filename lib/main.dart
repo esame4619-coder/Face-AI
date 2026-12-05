@@ -9,19 +9,20 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'video_planner.dart';
 
 void main() {
-  runApp(const MohtarifAI());
+  runApp(const GeneralAI());
 }
 
-class MohtarifAI extends StatelessWidget {
-  const MohtarifAI({super.key});
+class GeneralAI extends StatelessWidget {
+  const GeneralAI({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'استوديو الذكاء الاصطناعي',
+      title: 'General AI',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF10121D),
@@ -97,6 +98,13 @@ class HomePage extends StatelessWidget {
 
   final List<Map<String, dynamic>> tools = const [
     {
+      'name': 'مساعد صناعة الفيديو',
+      'description': 'فكرة وسيناريو ومشاهد وبرومبتات وTimeline',
+      'icon': Icons.video_settings,
+      'color': Color(0xFF14B8A6),
+      'type': 'planner',
+    },
+    {
       'name': 'تبديل الوجوه',
       'description': 'تبديل الوجوه في الصور',
       'icon': Icons.face_retouching_natural,
@@ -120,7 +128,7 @@ class HomePage extends StatelessWidget {
     },
     {
       'name': 'تغيير الأصوات',
-      'description': 'اختيار صوت رجل أو امرأة أو طفل',
+      'description': 'حوّل التسجيل إلى فئة صوت رجل أو امرأة أو طفل مع اختيار الطابع الصوتي',
       'icon': Icons.graphic_eq,
       'color': Color(0xFF10B981),
       'type': 'changevoice',
@@ -154,7 +162,7 @@ class HomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'استوديو الذكاء الاصطناعي',
+                    'General AI',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -187,7 +195,7 @@ class HomePage extends StatelessWidget {
                         Icon(Icons.auto_awesome, size: 35),
                         SizedBox(height: 12),
                         Text(
-                          'استوديو الذكاء الاصطناعي',
+                          'General AI',
                           style: TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.bold,
@@ -300,7 +308,9 @@ class HomePage extends StatelessWidget {
   }
 
   void openTool(BuildContext context, String type) {
-    if (type == 'faceswap') {
+    if (type == 'planner') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const VideoPlannerPage()));
+    } else if (type == 'faceswap') {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -694,7 +704,16 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تبديل الوجوه بالفيديو')),
+      appBar: AppBar(
+        title: const Text('استوديو الفيديو'),
+        actions: [
+          IconButton(
+            tooltip: 'صناعة الشورتس',
+            icon: const Icon(Icons.video_library_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShortsStudioPage())),
+          ),
+        ],
+      ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('اختار صورة الوجه البديل والفيديو اللي عايز تبدّل فيه وجه شخص محدد.', style: TextStyle(fontSize: 16)),
         const SizedBox(height: 12),
@@ -752,6 +771,145 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
           VideoProgressIndicator(player!, allowScrubbing: true),
           IconButton(onPressed: () => setState(() => player!.value.isPlaying ? player!.pause() : player!.play()), icon: Icon(player!.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 42)),
         ],
+      ]),
+    );
+  }
+}
+
+
+class ShortsStudioPage extends StatefulWidget {
+  const ShortsStudioPage({super.key});
+
+  @override
+  State<ShortsStudioPage> createState() => _ShortsStudioPageState();
+}
+
+class _ShortsStudioPageState extends State<ShortsStudioPage> {
+  List<File> images = [];
+  File? audioFile;
+  File? subtitleFile;
+  String aspect = '9:16';
+  double secondsPerImage = 3;
+  bool rendering = false;
+
+  Future<void> pickImages() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true);
+    if (result == null) return;
+    final files = result.paths.whereType<String>().map(File.new).toList();
+    if (files.isEmpty) return;
+    if (files.length > 30) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الحد الأقصى 30 صورة.')));
+      return;
+    }
+    setState(() {
+      images = files;
+      final maxSeconds = (90 / files.length).clamp(1.0, 8.0);
+      if (secondsPerImage > maxSeconds) secondsPerImage = maxSeconds;
+    });
+  }
+
+  Future<File?> pickOne(FileType type, List<String> extensions) async {
+    final result = await FilePicker.platform.pickFiles(type: type, allowedExtensions: extensions);
+    final path = result?.files.single.path;
+    return path == null ? null : File(path);
+  }
+
+  Future<void> render() async {
+    if (images.isEmpty || rendering) return;
+    setState(() => rendering = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var base = (prefs.getString('backend_url') ?? '').trim();
+      while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
+      if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
+      final key = (prefs.getString('backend_api_key') ?? '').trim();
+      final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
+      if (key.isNotEmpty) request.headers['Authorization'] = 'Bearer $key';
+      request.fields['aspect'] = aspect;
+      request.fields['seconds_per_image'] = secondsPerImage.toStringAsFixed(1);
+      for (final file in images) {
+        request.files.add(await http.MultipartFile.fromPath('images', file.path));
+      }
+      if (audioFile != null) request.files.add(await http.MultipartFile.fromPath('audio', audioFile!.path));
+      if (subtitleFile != null) request.files.add(await http.MultipartFile.fromPath('subtitles', subtitleFile!.path));
+      final streamed = await request.send().timeout(const Duration(minutes: 6));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode != 200 || !response.headers['content-type'].toString().contains('video/')) {
+        var detail = 'الخادم رد برمز ${response.statusCode}.';
+        try { final body = jsonDecode(response.body); if (body is Map && body['detail'] != null) detail = body['detail'].toString(); } catch (_) {}
+        throw Exception(detail);
+      }
+      final dir = await getApplicationDocumentsDirectory();
+      final output = File('${dir.path}/short_${DateTime.now().millisecondsSinceEpoch}.mp4');
+      await output.writeAsBytes(response.bodyBytes, flush: true);
+      if (!mounted) return;
+      await Share.shareXFiles([XFile(output.path)], text: 'فيديو من General AI');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الفيديو وحفظه داخل ملفات التطبيق.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إنشاء الفيديو: $error')));
+    } finally {
+      if (mounted) setState(() => rendering = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('صناعة الشورتس والريلز')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('ركّب فيديو قصير من صورك مع تعليق صوتي وترجمة SRT، من غير اشتراك في خدمة خارجية.', style: TextStyle(fontSize: 15)),
+        const SizedBox(height: 14),
+        Card(child: ListTile(
+          leading: const Icon(Icons.photo_library, color: Color(0xFF9B7BFA)),
+          title: const Text('اختيار الصور'),
+          subtitle: Text(images.isEmpty ? 'من صورة إلى 30 صورة' : 'تم اختيار ${images.length} صورة'),
+          trailing: const Icon(Icons.add),
+          onTap: pickImages,
+        )),
+        Card(child: ListTile(
+          leading: const Icon(Icons.mic, color: Color(0xFF9B7BFA)),
+          title: const Text('التعليق الصوتي أو الموسيقى'),
+          subtitle: Text(audioFile?.path.split('/').last ?? 'اختياري • MP3 أو WAV أو M4A'),
+          trailing: const Icon(Icons.upload_file),
+          onTap: () async { final f = await pickOne(FileType.audio, ['mp3', 'wav', 'm4a', 'aac', 'ogg']); if (f != null) setState(() => audioFile = f); },
+        )),
+        Card(child: ListTile(
+          leading: const Icon(Icons.subtitles, color: Color(0xFF9B7BFA)),
+          title: const Text('ملف الترجمة SRT'),
+          subtitle: Text(subtitleFile?.path.split('/').last ?? 'اختياري'),
+          trailing: const Icon(Icons.upload_file),
+          onTap: () async { final f = await pickOne(FileType.custom, ['srt']); if (f != null) setState(() => subtitleFile = f); },
+        )),
+        const SizedBox(height: 12),
+        const Text('مقاس الفيديو', style: TextStyle(fontWeight: FontWeight.bold)),
+        DropdownButtonFormField<String>(
+          initialValue: aspect,
+          items: const [
+            DropdownMenuItem(value: '9:16', child: Text('رأسي • TikTok / Reels / Shorts')),
+            DropdownMenuItem(value: '16:9', child: Text('أفقي • YouTube')),
+            DropdownMenuItem(value: '1:1', child: Text('مربع • منشورات')),
+          ],
+          onChanged: (value) => setState(() => aspect = value ?? '9:16'),
+        ),
+        const SizedBox(height: 16),
+        Text('مدة عرض كل صورة: ${secondsPerImage.toStringAsFixed(1)} ثانية'),
+        Slider(
+          value: secondsPerImage,
+          min: 1,
+          max: (90 / (images.isEmpty ? 1 : images.length)).clamp(1.0, 8.0),
+          divisions: (90 / (images.isEmpty ? 1 : images.length)).clamp(1.0, 8.0) > 1 ? 10 : null,
+          label: secondsPerImage.toStringAsFixed(1),
+          onChanged: (v) => setState(() => secondsPerImage = v),
+        ),
+        Text('المدة الإجمالية التقريبية: ${(images.length * secondsPerImage).round()} ثانية', style: const TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: images.isNotEmpty && images.length * secondsPerImage <= 90 && !rendering ? render : null,
+          icon: rendering ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.movie_creation),
+          label: Text(rendering ? 'جاري تركيب الفيديو...' : 'إنشاء الفيديو'),
+        ),
+        const SizedBox(height: 10),
+        const Text('ملاحظة: هذه النسخة تركّب الصور والصوت والترجمة باستخدام FFmpeg. توليد مشاهد جديدة من النص أو تحريك الوجه سيأتي بعد اختبار محركات مجانية مستقلة.', style: TextStyle(color: Colors.white54, fontSize: 12)),
       ]),
     );
   }
@@ -1000,26 +1158,28 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     final directory = await getApplicationDocumentsDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
     String? samplePath;
-    if (clone && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
+    if ((clone || change) && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
       final extension = audio!.name.contains('.') ? audio!.name.split('.').last.toLowerCase() : 'wav';
-      final sample = File('${directory.path}/voice_sample_$stamp.$extension');
+      final prefix = change ? 'voice_input' : 'voice_sample';
+      final sample = File('${directory.path}/${prefix}_$stamp.$extension');
       await sample.writeAsBytes(audio!.bytes!, flush: true);
       samplePath = sample.path;
     }
     final draft = <String, dynamic>{
-      'type': clone ? 'voice_clone' : 'song',
-      'title': name.text.trim().isNotEmpty ? name.text.trim() : (clone ? 'نموذج صوت' : 'مشروع أغنية'),
+      'type': change ? 'voice_change' : clone ? 'voice_clone' : 'song',
+      'title': name.text.trim().isNotEmpty ? name.text.trim() : (change ? 'تحويل صوت' : clone ? 'نموذج صوت' : 'مشروع أغنية'),
       'created_at': DateTime.now().toIso8601String(),
-      'voice_sample_path': samplePath,
-      'voice_sample_name': clone ? audio?.name : null,
+      'voice_sample_path': clone ? samplePath : null,
+      'input_audio_path': change ? samplePath : null,
+      'voice_sample_name': (clone || change) ? audio?.name : null,
       'lyrics_to_read': clone ? lyrics.text.trim() : null,
-      'song_prompt': clone ? null : prompt.text.trim(),
-      'lyrics': clone ? null : lyrics.text.trim(),
-      'genre': clone ? null : genre,
-      'mood': clone ? null : mood,
+      'song_prompt': (clone || change) ? null : prompt.text.trim(),
+      'lyrics': (clone || change) ? null : lyrics.text.trim(),
+      'genre': (clone || change) ? null : genre,
+      'mood': (clone || change) ? null : mood,
       'language': clone ? cloneLanguage : language,
-      'voice_type': clone ? null : voiceType,
-      'instrumental': clone ? null : instrumental,
+      'voice_type': voiceType,
+      'instrumental': (clone || change) ? null : instrumental,
       'consent_confirmed': clone ? consent : null,
       'generated_audio_path': generatedAudioPath,
       'engine_status': generated ? 'completed' : 'pending_connection',
@@ -1159,12 +1319,17 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         try { message = (jsonDecode(response.body) as Map)['detail']?.toString() ?? message; } catch (_) {}
         throw Exception(message);
       }
+      final mediaType = response.headers['content-type']?.split(';').first.trim().toLowerCase() ?? '';
+      if (response.bodyBytes.isEmpty || !mediaType.startsWith('audio/')) {
+        throw Exception('محرك تحويل الصوت لم يُرجع ملفًا صوتيًا صالحًا.');
+      }
       final directory = await getApplicationDocumentsDirectory();
       final output = File('${directory.path}/changed_voice_${DateTime.now().millisecondsSinceEpoch}.mp3');
       await output.writeAsBytes(response.bodyBytes, flush: true);
+      await _saveDraftRecord(generatedAudioPath: output.path, generated: true);
       if (!mounted) return;
       setState(() => changedVoice = output);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحويل الصوت وحفظ ملف MP3 داخل أعمالي.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحويل الصوت وحفظ ملف MP3 في أعمالي.')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحويل الصوت: $error')));
@@ -1175,7 +1340,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
   @override void dispose() { name.dispose(); lyrics.dispose(); prompt.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) {
     return Scaffold(appBar: AppBar(title: Text(widget.title)), body: ListView(padding: const EdgeInsets.all(18), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(clone ? 'أنشئ نموذجًا لصوت تملك حق استخدامه، ثم جهّز نصًا ليقرأه.' : change ? 'ارفع التسجيل واختار فئة الصوت الجديدة: رجل أو امرأة أو طفل.' : 'اكتب وصف الأغنية أو كلماتها وحدد اللون الموسيقي.'))),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(clone ? 'ارفع عينة واضحة من الصوت الذي تملك حق استخدامه، ثم اكتب أي نص؛ سيولّده المحرك بصوت المتحدث المرجعي مع الحفاظ على هويته وخصائص نبرته قدر الإمكان.' : 'اكتب وصف الأغنية أو كلماتها وحدد اللون الموسيقي.'))),
       const SizedBox(height: 16),
       if (clone) ...[
         TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم نموذج الصوت', border: OutlineInputBorder())),
@@ -1228,9 +1393,9 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       const SizedBox(height: 20), FilledButton.icon(
         onPressed: isProcessing ? null : prepare,
         icon: isProcessing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(change ? Icons.graphic_eq : Icons.save_alt),
-        label: Text(isProcessing ? (change ? 'جارٍ تحويل الصوت...' : 'جارٍ التوليد...') : clone ? 'استنساخ الصوت وحفظ WAV' : change ? 'تحويل الصوت وحفظ MP3' : 'توليد الأغنية وحفظ MP3'),
+        label: Text(isProcessing ? (change ? 'جارٍ تحويل الصوت...' : clone ? 'جارٍ استنساخ الصوت...' : 'جارٍ توليد الأغنية...') : change ? 'تحويل الصوت وحفظ MP3' : clone ? 'توليد الكلام بالصوت المستنسخ وحفظ WAV' : 'توليد الأغنية وحفظ MP3'),
       ),
-      if (change) const Padding(padding: EdgeInsets.only(top: 10), child: Text('تأثيرات طبقة الصوت ومعادل EQ فقط؛ لا تغيّر اللهجة المنطوقة ولا تستنسخ هوية صوت شخص.', textAlign: TextAlign.center)),
+      
       if (changedVoice != null) Card(child: ListTile(leading: const Icon(Icons.audio_file), title: const Text('تم حفظ الصوت المحوّل'), subtitle: Text(changedVoice!.path), trailing: const Icon(Icons.check_circle))),
       if (!change) const SizedBox(height: 12),
       if (!change) Card(child: Padding(
@@ -1822,7 +1987,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 24),
                 const Divider(),
-                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('استوديو الذكاء الاصطناعي')),
+                const ListTile(leading: Icon(Icons.info_outline), title: Text('عن التطبيق'), subtitle: Text('General AI')),
               ],
             ),
     );

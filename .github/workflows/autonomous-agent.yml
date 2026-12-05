@@ -69,7 +69,10 @@ jobs:
           If a required external credential, hardware, model weight, or unavailable service blocks completion, do not fake it: make no speculative code changes and explain the blocker.
           Keep the diff small. Do not modify unrelated files. Do not merge anything.
           PROMPT
-          # GitHub Actions checks out the repository into a fresh workspace.\n          # Explicitly trust that workspace to avoid Gemini CLI interactive trust prompts.\n          gemini --trust --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
+          set -euo pipefail
+          # Trust the checked-out repository so Gemini can run non-interactively.
+          # Keep these as separate shell lines; escaped "\\n" text would comment out the command.
+          gemini --trust --approval-mode=yolo --prompt "$(cat /tmp/agent-prompt.txt)" 2>&1 | tee /tmp/gemini-agent.log
 
       - name: Commit and open review pull request
         env:
@@ -77,8 +80,11 @@ jobs:
           BRANCH_NAME: ${{ steps.branch.outputs.name }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
-            echo "Agent made no file changes; no PR created."
-            exit 0
+            echo "::error::Gemini completed without changing any project files. Treating this run as unsuccessful instead of reporting a false success."
+            if [ -f /tmp/gemini-agent.log ]; then
+              tail -n 80 /tmp/gemini-agent.log
+            fi
+            exit 1
           fi
           git add -A
           git commit -m "Autonomous agent: verified project improvement"

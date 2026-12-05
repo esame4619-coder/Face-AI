@@ -127,8 +127,8 @@ class HomePage extends StatelessWidget {
       'type': 'voice',
     },
     {
-      'name': 'تغيير الأصوات',
-      'description': 'اختيار صوت رجل أو امرأة أو طفل',
+      'name': 'النطق بصوت مستنسخ',
+      'description': 'ارفع عينة صوت واكتب النص لينطقه بنفس هوية الصوت ونبرته',
       'icon': Icons.graphic_eq,
       'color': Color(0xFF10B981),
       'type': 'changevoice',
@@ -334,7 +334,7 @@ class HomePage extends StatelessWidget {
     } else {
       final names = {
         'voice': 'استنساخ الأصوات',
-        'changevoice': 'تغيير الأصوات',
+        'changevoice': 'النطق بصوت مستنسخ',
         'music': 'صناعة الأغاني',
       };
 
@@ -1120,7 +1120,7 @@ class AudioStudioPage extends StatefulWidget {
 class _AudioStudioPageState extends State<AudioStudioPage> {
   final name = TextEditingController(); final lyrics = TextEditingController(); final prompt = TextEditingController();
   PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'حزين'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
-  bool get clone => widget.mode == 'voice'; bool get change => widget.mode == 'changevoice';
+  bool get clone => widget.mode == 'voice' || widget.mode == 'changevoice'; bool get change => false;
   Future<void> pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.custom, withData: true, allowedExtensions: ['wav','mp3','m4a','aac','ogg','flac']);
     if (result != null && result.files.isNotEmpty && mounted) {
@@ -1333,7 +1333,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
   @override void dispose() { name.dispose(); lyrics.dispose(); prompt.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) {
     return Scaffold(appBar: AppBar(title: Text(widget.title)), body: ListView(padding: const EdgeInsets.all(18), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(clone ? 'أنشئ نموذجًا لصوت تملك حق استخدامه، ثم جهّز نصًا ليقرأه.' : change ? 'ارفع التسجيل واختار فئة الصوت الجديدة: رجل أو امرأة أو طفل.' : 'اكتب وصف الأغنية أو كلماتها وحدد اللون الموسيقي.'))),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(clone ? 'ارفع عينة واضحة من الصوت الذي تملك حق استخدامه، ثم اكتب أي نص؛ سيولّده المحرك بصوت المتحدث المرجعي مع الحفاظ على هويته وخصائص نبرته قدر الإمكان.' : 'اكتب وصف الأغنية أو كلماتها وحدد اللون الموسيقي.'))),
       const SizedBox(height: 16),
       if (clone) ...[
         TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم نموذج الصوت', border: OutlineInputBorder())),
@@ -1386,9 +1386,9 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       const SizedBox(height: 20), FilledButton.icon(
         onPressed: isProcessing ? null : prepare,
         icon: isProcessing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(change ? Icons.graphic_eq : Icons.save_alt),
-        label: Text(isProcessing ? (change ? 'جارٍ تحويل الصوت...' : 'جارٍ التوليد...') : clone ? 'استنساخ الصوت وحفظ WAV' : change ? 'تحويل الصوت وحفظ MP3' : 'توليد الأغنية وحفظ MP3'),
+        label: Text(isProcessing ? (change ? 'جارٍ استنساخ الصوت وتوليد الكلام...' : 'جارٍ التوليد...') : clone ? 'توليد الكلام بالصوت المستنسخ وحفظ WAV' : 'توليد الأغنية وحفظ MP3'),
       ),
-      if (change) const Padding(padding: EdgeInsets.only(top: 10), child: Text('تأثيرات طبقة الصوت ومعادل EQ فقط؛ لا تغيّر اللهجة المنطوقة ولا تستنسخ هوية صوت شخص.', textAlign: TextAlign.center)),
+      
       if (changedVoice != null) Card(child: ListTile(leading: const Icon(Icons.audio_file), title: const Text('تم حفظ الصوت المحوّل'), subtitle: Text(changedVoice!.path), trailing: const Icon(Icons.check_circle))),
       if (!change) const SizedBox(height: 12),
       if (!change) Card(child: Padding(

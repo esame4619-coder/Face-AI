@@ -69,7 +69,7 @@ jobs:
           If a required external credential, hardware, model weight, or unavailable service blocks completion, do not fake it: make no speculative code changes and explain the blocker.
           Keep the diff small. Do not modify unrelated files. Do not merge anything.
           PROMPT
-          gemini --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
+          # GitHub Actions checks out the repository into a fresh workspace.\n          # Explicitly trust that workspace to avoid Gemini CLI interactive trust prompts.\n          gemini --trust --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
 
       - name: Commit and open review pull request
         env:

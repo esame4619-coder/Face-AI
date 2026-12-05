@@ -940,3 +940,48 @@ def test_shorts_render_api_rejects_more_than_thirty_images(monkeypatch):
     ]
     response = client.post("/api/shorts/render", files=files)
     assert response.status_code == 400
+
+
+def test_shorts_render_api_rejects_empty_image_upload(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        files=[("images", ("empty.png", b"", "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "فارغة" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_unsupported_aspect(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        data={"aspect": "4:3"},
+        files=[("images", ("one.png", make_png(), "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "نسبة العرض" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_invalid_image_duration(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        data={"seconds_per_image": "0.5"},
+        files=[("images", ("one.png", make_png(), "image/png"))],
+    )
+    assert response.status_code == 400
+    assert "مدة كل صورة" in response.json()["detail"]
+
+
+def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    response = client.post(
+        "/api/shorts/render",
+        files=[
+            ("images", ("one.png", make_png(), "image/png")),
+            ("subtitles", ("captions.srt", b"\\xff\\xfe", "application/x-subrip")),
+        ],
+    )
+    assert response.status_code == 400
+    assert "UTF-8" in response.json()["detail"]

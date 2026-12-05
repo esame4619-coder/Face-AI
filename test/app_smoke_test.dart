@@ -40,6 +40,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('توليد الكلام بالصوت المستنسخ وحفظ WAV'), findsOneWidget);
     expect(find.textContaining('يمكنك حفظ عينة الصوت وإعدادات النموذج'), findsOneWidget);
+    expect(find.text('اسم نموذج الصوت'), findsOneWidget);
+    expect(find.text('لغة النطق'), findsOneWidget);
+    expect(find.textContaining('موافقة صاحب الصوت'), findsOneWidget);
+    expect(find.textContaining('النص الذي تريد أن يقرأه الصوت'), findsOneWidget);
   });
 
   testWidgets('song studio exposes project preparation controls', (tester) async {

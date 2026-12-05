@@ -73,7 +73,22 @@ jobs:
           PY
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - name: Build release APK with transient repository retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Release build attempt $attempt/4"
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency download failed; retrying in ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          echo "Release APK build failed after 4 attempts"
+          exit 1
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4

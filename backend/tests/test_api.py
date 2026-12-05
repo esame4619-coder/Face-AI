@@ -980,7 +980,7 @@ def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
         "/api/shorts/render",
         files=[
             ("images", ("one.png", make_png(), "image/png")),
-            ("subtitles", ("captions.srt", b"\\xff\\xfe", "application/x-subrip")),
+            ("subtitles", ("captions.srt", bytes.fromhex("fffe"), "application/x-subrip")),
         ],
     )
     assert response.status_code == 400

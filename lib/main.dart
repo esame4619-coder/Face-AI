@@ -127,8 +127,8 @@ class HomePage extends StatelessWidget {
       'type': 'voice',
     },
     {
-      'name': 'النطق بصوت مستنسخ',
-      'description': 'ارفع عينة صوت واكتب النص لينطقه بنفس هوية الصوت ونبرته',
+      'name': 'تغيير الأصوات',
+      'description': 'حوّل التسجيل إلى فئة صوت رجل أو امرأة أو طفل مع اختيار الطابع الصوتي',
       'icon': Icons.graphic_eq,
       'color': Color(0xFF10B981),
       'type': 'changevoice',
@@ -334,7 +334,7 @@ class HomePage extends StatelessWidget {
     } else {
       final names = {
         'voice': 'استنساخ الأصوات',
-        'changevoice': 'النطق بصوت مستنسخ',
+        'changevoice': 'تغيير الأصوات',
         'music': 'صناعة الأغاني',
       };
 
@@ -1158,26 +1158,28 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     final directory = await getApplicationDocumentsDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
     String? samplePath;
-    if (clone && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
+    if ((clone || change) && audio?.bytes != null && audio!.bytes!.isNotEmpty) {
       final extension = audio!.name.contains('.') ? audio!.name.split('.').last.toLowerCase() : 'wav';
-      final sample = File('${directory.path}/voice_sample_$stamp.$extension');
+      final prefix = change ? 'voice_input' : 'voice_sample';
+      final sample = File('${directory.path}/${prefix}_$stamp.$extension');
       await sample.writeAsBytes(audio!.bytes!, flush: true);
       samplePath = sample.path;
     }
     final draft = <String, dynamic>{
-      'type': clone ? 'voice_clone' : 'song',
-      'title': name.text.trim().isNotEmpty ? name.text.trim() : (clone ? 'نموذج صوت' : 'مشروع أغنية'),
+      'type': change ? 'voice_change' : clone ? 'voice_clone' : 'song',
+      'title': name.text.trim().isNotEmpty ? name.text.trim() : (change ? 'تحويل صوت' : clone ? 'نموذج صوت' : 'مشروع أغنية'),
       'created_at': DateTime.now().toIso8601String(),
-      'voice_sample_path': samplePath,
-      'voice_sample_name': clone ? audio?.name : null,
+      'voice_sample_path': clone ? samplePath : null,
+      'input_audio_path': change ? samplePath : null,
+      'voice_sample_name': (clone || change) ? audio?.name : null,
       'lyrics_to_read': clone ? lyrics.text.trim() : null,
-      'song_prompt': clone ? null : prompt.text.trim(),
-      'lyrics': clone ? null : lyrics.text.trim(),
-      'genre': clone ? null : genre,
-      'mood': clone ? null : mood,
+      'song_prompt': (clone || change) ? null : prompt.text.trim(),
+      'lyrics': (clone || change) ? null : lyrics.text.trim(),
+      'genre': (clone || change) ? null : genre,
+      'mood': (clone || change) ? null : mood,
       'language': clone ? cloneLanguage : language,
-      'voice_type': clone ? null : voiceType,
-      'instrumental': clone ? null : instrumental,
+      'voice_type': voiceType,
+      'instrumental': (clone || change) ? null : instrumental,
       'consent_confirmed': clone ? consent : null,
       'generated_audio_path': generatedAudioPath,
       'engine_status': generated ? 'completed' : 'pending_connection',
@@ -1320,9 +1322,10 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       final directory = await getApplicationDocumentsDirectory();
       final output = File('${directory.path}/changed_voice_${DateTime.now().millisecondsSinceEpoch}.mp3');
       await output.writeAsBytes(response.bodyBytes, flush: true);
+      await _saveDraftRecord(generatedAudioPath: output.path, generated: true);
       if (!mounted) return;
       setState(() => changedVoice = output);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحويل الصوت وحفظ ملف MP3 داخل أعمالي.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحويل الصوت وحفظ ملف MP3 في أعمالي.')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحويل الصوت: $error')));

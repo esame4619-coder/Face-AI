@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           # Trust the checked-out repository so Gemini can run non-interactively.
           # Keep these as separate shell lines; escaped "\\n" text would comment out the command.
-          gemini --trust --approval-mode=yolo --prompt "$(cat /tmp/agent-prompt.txt)" 2>&1 | tee /tmp/gemini-agent.log
+          gemini --skip-trust --approval-mode=yolo --prompt "$(cat /tmp/agent-prompt.txt)" 2>&1 | tee /tmp/gemini-agent.log
 
       - name: Commit and open review pull request
         env:

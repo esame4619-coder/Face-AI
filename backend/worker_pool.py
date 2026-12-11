@@ -50,6 +50,11 @@ def _workers(capability: str | None = None) -> list[dict[str, Any]]:
         )
         if not (secure_url or loopback_url or internal_http):
             continue
+        try:
+            daily_jobs = max(0, int(item.get("daily_jobs", 0)))
+        except (TypeError, ValueError, OverflowError):
+            # A malformed entry must not take the entire pool offline.
+            continue
         raw_capabilities = item.get("capabilities")
         # Backward compatibility: older WORKERS_JSON entries were FaceFusion workers.
         # Do not accidentally advertise them as voice/music workers.
@@ -64,7 +69,7 @@ def _workers(capability: str | None = None) -> list[dict[str, Any]]:
             "name": str(item["name"]),
             "url": url,
             "api_key": str(item.get("api_key", "")),
-            "daily_jobs": max(0, int(item.get("daily_jobs", 0))),
+            "daily_jobs": daily_jobs,
             "rotation": item.get("rotation", {}) if isinstance(item.get("rotation", {}), dict) else {},
             "capabilities": capabilities,
         })

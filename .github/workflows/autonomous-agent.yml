@@ -77,7 +77,7 @@ jobs:
           If a required external credential, hardware, model weight, or unavailable service blocks completion, do not fake it: make no speculative code changes and explain the blocker.
           Keep the diff small. Do not modify unrelated files. Do not merge anything.
           PROMPT
-          gemini --model gemini-3.5-flash-lite --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
+          gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)"
 
       - name: Commit and open/update a pull request
         env:

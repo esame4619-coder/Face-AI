@@ -19,6 +19,16 @@ def test_worker_config_requires_valid_http_worker(monkeypatch):
     assert workers[0]["daily_jobs"] == 12
 
 
+def test_worker_config_skips_malformed_daily_quota_without_breaking_pool(monkeypatch):
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "broken-quota", "url": "https://broken.example", "daily_jobs": "many"},
+        {"name": "valid-worker", "url": "https://valid.example", "daily_jobs": 4},
+    ]))
+    workers = worker_pool._workers()
+    assert [worker["name"] for worker in workers] == ["valid-worker"]
+    assert workers[0]["daily_jobs"] == 4
+
+
 def test_worker_config_empty_means_no_remote_workers(monkeypatch):
     monkeypatch.delenv("WORKERS_JSON", raising=False)
     assert worker_pool._workers() == []

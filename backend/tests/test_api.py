@@ -134,6 +134,56 @@ def test_validate_image_rejects_file_over_limit(monkeypatch):
     assert error.value.status_code == 413
 
 
+def test_worker_registration_and_heartbeat_api_contract(tmp_path, monkeypatch):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "registration-secret")
+    payload = {
+        "name": "api-worker",
+        "url": "https://worker.example",
+        "daily_jobs": 5,
+        "capabilities": ["faceswap-image"],
+    }
+
+    denied = client.post("/pool/register", json=payload)
+    assert denied.status_code == 401
+
+    registered = client.post(
+        "/pool/register",
+        json=payload,
+        headers={"X-Worker-Registration-Token": "registration-secret"},
+    )
+    assert registered.status_code == 200
+    assert registered.json()["registered"] is True
+
+    heartbeat = client.post(
+        "/pool/workers/api-worker/heartbeat",
+        headers={"X-Worker-Registration-Token": "registration-secret"},
+    )
+    assert heartbeat.status_code == 200
+    assert heartbeat.json()["heartbeat"] == "accepted"
+
+    status = client.get("/pool/registry")
+    assert status.status_code == 200
+    assert status.json()["registered"] == 1
+    assert status.json()["online"] == 1
+
+
+def test_worker_registration_rejects_invalid_capability(tmp_path, monkeypatch):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "invalid-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "registration-secret")
+    response = client.post(
+        "/pool/register",
+        json={
+            "name": "bad-worker",
+            "url": "https://worker.example",
+            "daily_jobs": 5,
+            "capabilities": ["unknown-engine"],
+        },
+        headers={"X-Worker-Registration-Token": "registration-secret"},
+    )
+    assert response.status_code == 400
+
+
 def test_pool_status_requires_api_key_when_configured(monkeypatch):
     monkeypatch.setenv("API_KEY", "private-test-key")
     response = client.get("/pool/status")

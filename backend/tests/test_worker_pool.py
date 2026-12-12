@@ -259,7 +259,7 @@ def test_daily_quota_reservation_is_atomic_under_concurrency(tmp_path, monkeypat
 
 
 
-def test_video_detection_dispatch_fails_over_without_spending_job_quota(monkeypatch, tmp_path):
+def test_video_detection_dispatch_fails_over_and_counts_one_job_per_attempt(monkeypatch, tmp_path):
     import asyncio
 
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "video-detect.sqlite3"))
@@ -296,8 +296,8 @@ def test_video_detection_dispatch_fails_over_without_spending_job_quota(monkeypa
     assert result["reference_frame_number"] == 5
     assert attempts[0][1]["Authorization"] == "Bearer key-a"
     assert attempts[1][1]["Authorization"] == "Bearer key-b"
-    assert worker_pool._used_today("worker-a") == 0
-    assert worker_pool._used_today("worker-b") == 0
+    assert worker_pool._used_today("worker-a") == 1
+    assert worker_pool._used_today("worker-b") == 1
 
 
 def test_video_swap_dispatch_forwards_reference_selection_and_counts_one_job(monkeypatch, tmp_path):

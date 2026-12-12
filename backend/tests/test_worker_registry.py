@@ -86,3 +86,17 @@ class WorkerRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_registry_status_never_exposes_worker_api_keys(self):
+        worker_registry.register_worker({
+            "name": "secret-worker",
+            "url": "https://worker.example",
+            "api_key": "must-not-leak-this-secret",
+            "daily_jobs": 7,
+            "capabilities": ["faceswap-image"],
+        }, "test-registration-secret")
+
+        status = worker_registry.registry_status()
+        self.assertEqual(status["registered"], 1)
+        self.assertNotIn("api_key", status["workers"][0])
+        self.assertNotIn("must-not-leak-this-secret", repr(status))

@@ -59,7 +59,6 @@ class WorkerRegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             worker_registry.register_worker({**base, "url": "https://worker.example", "capabilities": ["anything"]}, "test-registration-secret")
 
-
     def test_stale_worker_is_removed_from_live_pool(self):
         os.environ["WORKER_HEARTBEAT_TTL_SECONDS"] = "30"
         worker_registry.register_worker({
@@ -83,10 +82,6 @@ class WorkerRegistryTests(unittest.TestCase):
                 "capabilities": ["faceswap-image"],
             }, "test-registration-secret")
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_registry_status_never_exposes_worker_api_keys(self):
         worker_registry.register_worker({
             "name": "secret-worker",
@@ -100,3 +95,7 @@ if __name__ == "__main__":
         self.assertEqual(status["registered"], 1)
         self.assertNotIn("api_key", status["workers"][0])
         self.assertNotIn("must-not-leak-this-secret", repr(status))
+
+
+if __name__ == "__main__":
+    unittest.main()

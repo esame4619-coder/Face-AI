@@ -378,6 +378,12 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                     if not health.is_success or health.json().get("status") != "online":
                         errors.append(f"{worker['name']}: unhealthy")
                         continue
+                    reserved = await asyncio.to_thread(
+                        _try_reserve_job, worker["name"], worker["daily_jobs"]
+                    )
+                    if not reserved:
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
                     response = await client.post(
                         worker["url"] + "/api/video-faces",
                         files={"target_video": ("target.mp4", target_video, "video/mp4")},

@@ -1,3 +1,14 @@
 .env
 .env.*
 !.env.example
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Flutter and Dart generated files
+.dart_tool/
+.packages
+.pub-cache/
+build/

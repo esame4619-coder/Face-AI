@@ -84,6 +84,32 @@ class WorkerRegistryTests(unittest.TestCase):
             }, "test-registration-secret")
 
 
+    def test_heartbeat_reactivates_worker_after_ttl_expiry(self):
+        os.environ["WORKER_HEARTBEAT_TTL_SECONDS"] = "30"
+        worker_registry.register_worker({
+            "name": "recovering-worker",
+            "url": "https://recovering.example",
+            "daily_jobs": 5,
+            "capabilities": ["faceswap-image"],
+        }, "test-registration-secret")
+
+        with worker_registry._connect() as db:
+            db.execute(
+                "UPDATE worker_registry SET last_seen=? WHERE name=?",
+                ("2000-01-01T00:00:00+00:00", "recovering-worker"),
+            )
+
+        self.assertEqual(worker_registry.registered_workers("faceswap-image"), [])
+        self.assertEqual(worker_registry.registry_status()["online"], 0)
+
+        worker_registry.heartbeat_worker("recovering-worker", "test-registration-secret")
+
+        workers = worker_registry.registered_workers("faceswap-image")
+        self.assertEqual([worker["name"] for worker in workers], ["recovering-worker"])
+        self.assertEqual(worker_registry.registry_status()["online"], 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   develop:
-    # The scheduled run works after this workflow reaches the default branch.
+    # Release-readiness execution requested on the development branch.
     # Manual runs can be started from the development branch as well.
     runs-on: ubuntu-latest
     timeout-minutes: 35

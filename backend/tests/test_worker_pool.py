@@ -437,3 +437,33 @@ def test_dynamic_worker_capability_routing_and_failover(monkeypatch, tmp_path):
     assert worker_pool._used_today("dynamic-image-a") == 1
     assert worker_pool._used_today("dynamic-image-b") == 1
     assert worker_pool._used_today("dynamic-video-only") == 0
+
+
+
+def test_dynamic_worker_registration_survives_module_restart(monkeypatch, tmp_path):
+    import importlib
+    import worker_registry
+
+    database = tmp_path / "registry-persistence.sqlite3"
+    monkeypatch.setenv("POOL_DB_PATH", str(database))
+    monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "restart-secret")
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+
+    worker_registry.register_worker({
+        "name": "persistent-worker",
+        "url": "https://persistent.example",
+        "daily_jobs": 9,
+        "capabilities": ["faceswap-image", "enhance"],
+    }, "restart-secret")
+
+    # Reload both modules to simulate a fresh manager process using the same
+    # durable SQLite database, rather than relying on module-level state.
+    importlib.reload(worker_registry)
+    importlib.reload(worker_pool)
+
+    workers = worker_pool._workers("enhance")
+    assert len(workers) == 1
+    assert workers[0]["name"] == "persistent-worker"
+    assert workers[0]["daily_jobs"] == 9
+    assert workers[0]["capabilities"] == ["enhance", "faceswap-image"]
+    assert worker_pool._workers("songs") == []

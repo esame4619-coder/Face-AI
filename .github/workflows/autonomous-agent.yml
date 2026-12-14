@@ -28,8 +28,7 @@ permissions:
 
 jobs:
   develop:
-    # Release-readiness execution requested on the development branch.
-    # Manual runs can be started from the development branch as well.
+    # Keep the agent task narrow to stay within free-tier model token quotas.
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -72,21 +71,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat > /tmp/agent-prompt.txt <<'PROMPT'
-          You are the autonomous coding engineer for this existing General AI Android project.
-          First read AGENTS.md completely, inspect git status, recent commits, source, and tests.
-          Read GitHub issue #7 in full (gh issue view 7 --json title,body,state) and use it as the active execution backlog.
-          Preserve the existing application and all six existing tools. Never scaffold or replace the app.
-          Complete as many independent, safe, bounded items from issue #7 as can be implemented and tested reliably in this run. Prioritize verified build/test blockers, then Worker Pool correctness and focused API/UI contract tests. Keep each change focused and test it before moving to the next.
-          Audit the actual backend contract before changing voice cloning; do not claim a real reference-sample workflow without an actual inference test.
-          Do not claim model inference works unless you actually execute a real inference test.
-          Do not add paid APIs, paid hosting, GPU services, subscriptions, secrets, or credentials.
-          Do not change repository secrets, permissions, main branch, or delete data.
-          Implement the task, add/update focused tests, run the relevant tests and report exact results.
-          If a required external credential, hardware, model weight, or unavailable service blocks completion, do not fake it: make no speculative code changes and explain the blocker.
-          Keep the diff small. Do not modify unrelated files. Do not merge anything.
+          You are the coding engineer for the existing General AI Android/backend project.
+          Read AGENTS.md. Inspect git status and the latest commit. Do not scan the entire repository.
+          Choose exactly ONE small, safe, testable improvement from the existing code and tests.
+          Prefer a focused Worker Pool regression-test gap in backend/tests; inspect only the directly relevant implementation and test files.
+          Preserve the app and all six existing tools. Never scaffold, replace, or redesign the app.
+          Do not read the full issue backlog or unrelated documentation. Do not modify unrelated files.
+          Add/update a focused test, run that exact test, and report its exact result.
+          Do not claim real AI inference unless you actually execute a real inference test.
+          Do not add paid APIs, hosting, GPU services, subscriptions, secrets, or credentials.
+          Do not change secrets, permissions, main branch, or delete data. Do not merge anything.
+          If no clear gap can be fixed and tested safely, make no changes and explain why.
+          Keep the diff minimal.
           PROMPT
-          # Free-tier model calls can briefly hit 429/503 rate limits. Retry transient
-          # failures after the documented per-minute window instead of abandoning the run.
           for attempt in 1 2 3; do
             set +e
             gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/agent-prompt.txt)" 2>&1 | tee /tmp/gemini-agent.log
@@ -96,8 +93,8 @@ jobs:
               exit 0
             fi
             if [ "$attempt" -lt 3 ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in' /tmp/gemini-agent.log; then
-              echo "Transient Gemini rate limit/service error; retrying in 65 seconds (attempt $((attempt + 1))/3)."
-              sleep 65
+              echo "Transient Gemini quota/service error; waiting 90 seconds before retry (attempt $((attempt + 1))/3)."
+              sleep 90
               continue
             fi
             exit "$agent_status"
@@ -113,7 +110,7 @@ jobs:
             exit 0
           fi
           git add -A
-          git commit -m "Autonomous agent: verified project improvement"
+          git commit -m "Autonomous agent: focused verified improvement"
           git push --set-upstream origin "$BRANCH_NAME"
           gh pr create \
             --repo "${GITHUB_REPOSITORY}" \

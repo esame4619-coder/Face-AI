@@ -98,6 +98,51 @@ def test_dispatch_fails_over_to_next_healthy_worker(monkeypatch, tmp_path):
     assert worker_pool._used_today("worker-b") == 1
 
 
+def test_dispatch_fails_over_when_daily_quota_reached(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "quota-failover.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "worker-a", "url": "https://worker-a.example", "daily_jobs": 1},
+        {"name": "worker-b", "url": "https://worker-b.example", "daily_jobs": 5},
+    ]))
+    worker_pool._cursor = 0
+    worker_pool._try_reserve_job("worker-a", 1)
+
+    attempted = []
+
+    class Response:
+        def __init__(self, status_code=200, content=b"", payload=None):
+            self.status_code = status_code
+            self.is_success = 200 <= status_code < 300
+            self.content = content
+            self._payload = payload or {}
+        def json(self): return self._payload
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs):
+            return Response(payload={"status": "online"})
+        async def post(self, url, **kwargs):
+            attempted.append(url)
+            return Response(200, content=b"quota-failover-success")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+
+    result, worker_name = asyncio.run(
+        worker_pool.dispatch_faceswap(b"source", b"target")
+    )
+
+    assert result == b"quota-failover-success"
+    assert worker_name == "worker-b"
+    assert attempted == [
+        "https://worker-b.example/api/faceswap",
+    ]
+    assert worker_pool._used_today("worker-a") == 1
+    assert worker_pool._used_today("worker-b") == 1
+
+
 def test_private_docker_worker_urls_require_explicit_opt_in(monkeypatch):
     monkeypatch.setenv("WORKERS_JSON", json.dumps([
         {"name": "internal", "url": "http://worker-one:8000"},

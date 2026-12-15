@@ -2,7 +2,7 @@ name: General AI — Six Parallel Robots
 
 on:
   push:
-    branches: [feature/shorts-studio-research]
+    branches: [main, feature/shorts-studio-research]
     paths:
       - ".github/workflows/multi-robot-team.yml"
       - "docs/AGENT_CHECKPOINT.md"

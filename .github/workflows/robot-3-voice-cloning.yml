@@ -1,0 +1,104 @@
+name: General AI — Robot 3 Voice Cloning Recovery
+
+on:
+  push:
+    branches: [feature/shorts-studio-research]
+    paths:
+      - ".github/workflows/robot-3-voice-cloning.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: general-ai-robot-3-voice-cloning
+  cancel-in-progress: false
+
+jobs:
+  voice-cloning:
+    name: Robot 3 — Voice Cloning
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require a free Gemini key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_ROBOT_3 || secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Configure GEMINI_API_KEY or GEMINI_API_KEY_ROBOT_3 in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Checkout the persistent voice-cloning lane
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          git fetch origin feature/shorts-studio-research agent/robot-3-voice-cloning
+          if git show-ref --verify --quiet refs/remotes/origin/agent/robot-3-voice-cloning; then
+            git switch --create agent/robot-3-voice-cloning --track origin/agent/robot-3-voice-cloning
+          else
+            git switch --create agent/robot-3-voice-cloning origin/feature/shorts-studio-research
+          fi
+          git config user.name "general-ai-robot-3"
+          git config user.email "actions@users.noreply.github.com"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Gemini CLI
+        run: npm install --global @google/gemini-cli
+
+      - name: Continue the Chatterbox implementation from its checkpoint
+        working-directory: repo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_ROBOT_3 || secrets.GEMINI_API_KEY }}
+        run: |
+          mkdir -p docs/robot-checkpoints
+          CHECKPOINT="docs/robot-checkpoints/robot-3.md"
+          if [ ! -f "$CHECKPOINT" ]; then
+            printf '# Robot 3 — Voice Cloning\n\n- Status: recovery lane initialized.\n- Blocker: prior run exhausted Gemini free-tier quota before making source changes.\n- Next action: inspect the current Chatterbox API, worker, deployment notebook and tests; implement one real, testable improvement.\n' > "$CHECKPOINT"
+          fi
+          cat > /tmp/robot-3-prompt.txt <<'PROMPT'
+          You are Robot 3, exclusively responsible for General AI reference-sample voice cloning.
+          Read AGENTS.md, docs/AGENT_CHECKPOINT.md, and docs/robot-checkpoints/robot-3.md first.
+          Continue from the actual source state; do not restart or write only a plan.
+          Inspect only directly relevant files: backend/audio_engines.py, backend/chatterbox_worker.py, voice profile persistence/UI, the Chatterbox deployment notebooks, and focused tests.
+          Deliver the smallest complete safe improvement: consent-based sample upload/recording, reusable voice profile if persistence exists, typed text to speech through Chatterbox, supported language validation, output handling, and worker/API contract.
+          Preserve all six app tools. Do not change main, secrets, permissions, billing, or paid services. Never add credentials or personal voice samples.
+          Run the focused tests and report exact commands/results. Do not claim real inference unless you actually run Chatterbox against a live free worker. If no live worker exists, clearly report that blocker while still completing code/tests.
+          Update docs/robot-checkpoints/robot-3.md with exact changed files, tests, results, blockers, and one precise next task.
+          PROMPT
+          max_attempts=6
+          for attempt in $(seq 1 "$max_attempts"); do
+            set +e
+            gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-3-prompt.txt)" 2>&1 | tee /tmp/gemini-robot-3.log
+            agent_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$agent_status" -eq 0 ]; then exit 0; fi
+            if [ "$attempt" -lt "$max_attempts" ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot-3.log; then
+              delay=$((attempt * 120))
+              echo "Gemini quota/service cooldown: waiting ${delay}s before retry $((attempt + 1))/$max_attempts."
+              sleep "$delay"
+              continue
+            fi
+            exit "$agent_status"
+          done
+
+      - name: Test cache hygiene and persist the voice-cloning lane
+        working-directory: repo
+        run: |
+          git add -A
+          if git diff --cached --name-only | grep -E '(^|/)(__pycache__/|[^/]+\.py[co]$|\.pytest_cache/|\.dart_tool/|(^|/)build/)'; then
+            echo "::error::Generated cache/build files detected; refusing to commit."
+            exit 1
+          fi
+          if [ -z "$(git diff --cached --name-only)" ]; then
+            echo "Robot 3 made no source/checkpoint changes."
+            exit 0
+          fi
+          git commit -m "Robot 3: improve Chatterbox voice cloning"
+          git push origin agent/robot-3-voice-cloning

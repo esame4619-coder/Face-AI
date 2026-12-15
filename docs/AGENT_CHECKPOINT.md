@@ -20,3 +20,11 @@
 3. Run `pytest backend/tests/test_worker_pool.py`; then run the broader backend test suite if the focused test passes.
 4. Record exact results and update this checkpoint before moving to the next incomplete product task.
 5. Continue the existing product priorities in `AGENTS.md`; preserve all six tools and do not merge to `main`.
+
+
+## Six-robot orchestration status — 2026-12-15
+- Added `.github/workflows/multi-robot-team.yml`: six independent matrix jobs, max-parallel 6, each bound to its own persistent `agent/robot-N-*` branch and `docs/robot-checkpoints/robot-N.md` memory file.
+- Each robot is scoped to exactly one of the six original tools; each must test its own changes, record exact results/blockers/next task in its own checkpoint, and push only its lane branch. No robot may touch `main` or merge.
+- The workflow requires repository Actions to be enabled and a valid free-tier `GEMINI_API_KEY` secret. The workflow-dispatch tool is not exposed in this session; triggering is via a push to this branch.
+- The initial workflow commits did not yet return a GitHub Actions run in the commit-workflow-runs check. Do not claim any robot has started until a run appears and all six matrix jobs are observed as started.
+- Next action: verify the Actions run for the checkpoint-triggering commit, then inspect all six job statuses and each persistent robot branch/checkpoint. If no run appears, the owner must enable GitHub Actions / configure the free key or start the workflow from the GitHub Actions UI.

@@ -8,6 +8,13 @@
 - Current development branch: feature/shorts-studio-research
 - Keep all agent work on a dedicated feature branch or pull request. Never push directly to main and never merge without the owner's explicit approval.
 
+## Durable handoff / never lose project position
+- The authoritative continuity file is docs/AGENT_CHECKPOINT.md. Read it at the start of every run and verify it against the actual branch before acting.
+- At the end of every run, update that file with the current branch/commit, last completed task, exact changed files, exact test commands/results, unresolved blockers, and one precise next task with file paths.
+- Work from the checkpoint's next task; do not restart completed audits or repeat already-passed tests unless relevant code changed.
+- If a run is interrupted or blocked, save the exact stopping point and the smallest next action before exiting.
+- Keep the checkpoint concise, factual, and committed with the work so the next run can resume after the chat/session ends.
+
 ## Mandatory safety rules
 - Before editing, inspect git status, recent commits, changed files, and existing tests.
 - Make small, focused commits. Do not overwrite concurrent changes; rebase or reconcile them.

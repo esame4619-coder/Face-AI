@@ -25,7 +25,6 @@ concurrency:
 
 jobs:
   robot:
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
     name: Robot ${{ matrix.id }} — ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -68,6 +67,7 @@ jobs:
             paths: "enhancement backend/worker, Flutter image enhancement UI, related tests"
     steps:
       - name: Require free Gemini API key
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         env:
           GEMINI_API_KEY: ${{ secrets[format('GEMINI_API_KEY_ROBOT_{0}', matrix.id)] || secrets.GEMINI_API_KEY }}
         run: |
@@ -77,6 +77,7 @@ jobs:
           fi
 
       - name: Checkout the robot's persistent lane
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ROBOT_BRANCH: ${{ matrix.branch }}
@@ -93,14 +94,17 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
 
       - name: Set up Node.js
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install Gemini CLI
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         run: npm install --global @google/gemini-cli
 
       - name: Execute the assigned robot task
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         working-directory: repo
         env:
           GEMINI_API_KEY: ${{ secrets[format('GEMINI_API_KEY_ROBOT_{0}', matrix.id)] || secrets.GEMINI_API_KEY }}
@@ -150,6 +154,7 @@ jobs:
           done
 
       - name: Test cache hygiene, commit, and persist robot memory
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
         working-directory: repo
         env:
           ROBOT_BRANCH: ${{ matrix.branch }}

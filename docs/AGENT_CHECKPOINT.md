@@ -28,3 +28,12 @@
 - The workflow requires repository Actions to be enabled and a valid free-tier `GEMINI_API_KEY` secret. The workflow-dispatch tool is not exposed in this session; triggering is via a push to this branch.
 - The initial workflow commits did not yet return a GitHub Actions run in the commit-workflow-runs check. Do not claim any robot has started until a run appears and all six matrix jobs are observed as started.
 - Next action: verify the Actions run for the checkpoint-triggering commit, then inspect all six job statuses and each persistent robot branch/checkpoint. If no run appears, the owner must enable GitHub Actions / configure the free key or start the workflow from the GitHub Actions UI.
+
+
+## Quota-safe six-robot orchestration — 2026-12-15
+- Updated commit: `563289d3ebd6880fbb8de1503311c045f7a9992b` on `feature/shorts-studio-research`.
+- Changed `.github/workflows/multi-robot-team.yml`: matrix `max-parallel` reduced from 6 to 1 because all six jobs share the same free-tier Gemini API key and the prior run showed synchronized HTTP 429 quota failures. Added up to three attempts with a 90-second cooldown for transient 429/quota/503 errors.
+- Evidence from failed run #49625771278: all six jobs failed while Gemini reported free-tier request/input-token quota exhaustion. Evidence from run #49639284855: five robots completed their task jobs; Robot 3 (Voice Cloning) failed on Gemini 429 quota exhaustion. This is a shared API quota limitation, not proof that the product tools themselves failed.
+- Validation triggered for commit `563289d3ebd6880fbb8de1503311c045f7a9992b`: Shorts feature validation run #49646202542 is currently in progress; android-build job is running. No result claimed yet.
+- The six-robot workflow itself has not yet been observed starting for this commit; do not claim the serialized matrix is validated until its Actions run appears and its jobs complete.
+- Next task: inspect run #49646202542 to completion; confirm whether the multi-robot workflow starts; then inspect its first sequential robot job and verify that the retry/backoff works. Keep all changes on this feature branch and do not merge.

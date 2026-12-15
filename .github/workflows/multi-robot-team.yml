@@ -1,4 +1,4 @@
-name: General AI — Six Parallel Robots
+name: General AI — Six-Robot Team (Quota-Safe)
 
 on:
   push:
@@ -23,7 +23,9 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 6
+      # All six lanes share one free-tier Gemini key. Serialize them to avoid
+      # synchronized 429 quota failures while keeping each robot isolated.
+      max-parallel: 1
       matrix:
         include:
           - id: "1"
@@ -119,7 +121,23 @@ jobs:
           Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
           Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
           PROMPT
-          gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)"
+          # Retry transient free-tier quota/service errors with a cooldown.
+          # Do not launch all six agents against the same key simultaneously.
+          for attempt in 1 2 3; do
+            set +e
+            gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)" 2>&1 | tee /tmp/gemini-robot.log
+            agent_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$agent_status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in' /tmp/gemini-robot.log; then
+              echo "Transient Gemini quota/service error; waiting 90 seconds before retry (attempt $((attempt + 1))/3)."
+              sleep 90
+              continue
+            fi
+            exit "$agent_status"
+          done
 
       - name: Test cache hygiene, commit, and persist robot memory
         working-directory: repo

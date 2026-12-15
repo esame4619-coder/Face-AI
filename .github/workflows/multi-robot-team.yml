@@ -104,7 +104,7 @@ jobs:
           if [ ! -f "$CHECKPOINT" ]; then
             printf '# Robot %s — %s\n\n- Status: lane initialized; task not yet verified.\n- Assigned scope: %s\n- Relevant paths: %s\n- Next action: inspect current implementation and implement the smallest complete, testable improvement in this lane.\n' "$ROBOT_ID" "$ROBOT_LABEL" "$ROBOT_SCOPE" "$ROBOT_PATHS" > "$CHECKPOINT"
           fi
-          cat > /tmp/robot-prompt.txt <<'PROMPT'
+          cat > /tmp/robot-prompt.txt <<PROMPT
           You are one of six independent coding robots working on General AI.
           Read AGENTS.md, docs/AGENT_CHECKPOINT.md, and your own docs/robot-checkpoints/robot-${ROBOT_ID}.md first.
           Your exclusive assignment is: ${ROBOT_LABEL}

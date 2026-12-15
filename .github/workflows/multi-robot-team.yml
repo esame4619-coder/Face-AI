@@ -20,7 +20,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: general-ai-six-robot-team
+  # A focused robot-3 recovery run must not sit behind an older six-agent batch.
+  group: ${{ contains(github.event.head_commit.message, '[robot-3-only]') && 'general-ai-robot-3-recovery' || 'general-ai-six-robot-team' }}
   cancel-in-progress: false
 
 jobs:

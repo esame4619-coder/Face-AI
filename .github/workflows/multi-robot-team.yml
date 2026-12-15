@@ -1,0 +1,139 @@
+name: General AI — Six Parallel Robots
+
+on:
+  push:
+    branches: [feature/shorts-studio-research]
+    paths:
+      - ".github/workflows/multi-robot-team.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: general-ai-six-robot-team
+  cancel-in-progress: false
+
+jobs:
+  robot:
+    name: Robot ${{ matrix.id }} — ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - id: "1"
+            label: "Face Swap"
+            branch: "agent/robot-1-faceswap"
+            scope: "FaceFusion image/video API, worker routing, face selection, media validation, and end-to-end tests. Preserve existing video behavior."
+            paths: "backend face swap, FaceFusion worker, related tests"
+          - id: "2"
+            label: "Video Studio"
+            branch: "agent/robot-2-video-studio"
+            scope: "AI Video Studio and Shorts Studio workflow: script/shot/timeline/FFmpeg pipeline, MP4 HD output, preserve source audio, duration and size limits. Do not replace existing video features."
+            paths: "Flutter video studio UI, backend video routes, FFmpeg pipeline, related tests"
+          - id: "3"
+            label: "Voice Cloning"
+            branch: "agent/robot-3-voice-cloning"
+            scope: "Consent-based reference-sample voice cloning: upload/record sample, reusable voice profile, text-to-speech using Chatterbox, API/worker contract, persistence, and real inference verification where a free worker is available. Never call effects voice cloning."
+            paths: "Chatterbox backend routes/client/worker, voice profile persistence, related tests"
+          - id: "4"
+            label: "Voice Styles"
+            branch: "agent/robot-4-voice-styles"
+            scope: "Voice styles and language/locale selection (Egyptian Arabic and English only when genuinely supported; man/woman/child categories only where model capability supports them). Clearly separate preset/effect processing from identity cloning."
+            paths: "voice styles UI, backend voice effects and capability declarations, related tests"
+          - id: "5"
+            label: "AI Songs"
+            branch: "agent/robot-5-ai-songs"
+            scope: "ACE-Step music generation integration: API contract, free worker deployment, prompts/settings, output handling, and tests. Verify real inference only if a free worker can actually run."
+            paths: "ACE-Step backend/client/worker, music UI, related tests"
+          - id: "6"
+            label: "Image Enhance"
+            branch: "agent/robot-6-image-enhance"
+            scope: "Image enhancement EDSR/OpenCV DNN model path, model availability diagnostics, safe Pillow fallback, API/worker routing, and tests."
+            paths: "enhancement backend/worker, Flutter image enhancement UI, related tests"
+    steps:
+      - name: Require free Gemini API key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY is missing. No robot can start without the configured free-tier key."
+            exit 1
+          fi
+
+      - name: Checkout the robot's persistent lane
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROBOT_BRANCH: ${{ matrix.branch }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          git fetch origin feature/shorts-studio-research "${ROBOT_BRANCH}"
+          if git show-ref --verify --quiet "refs/remotes/origin/${ROBOT_BRANCH}"; then
+            git switch --create "${ROBOT_BRANCH}" --track "origin/${ROBOT_BRANCH}"
+          else
+            git switch --create "${ROBOT_BRANCH}" origin/feature/shorts-studio-research
+          fi
+          git config user.name "general-ai-robot-${{ matrix.id }}"
+          git config user.email "actions@users.noreply.github.com"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Gemini CLI
+        run: npm install --global @google/gemini-cli
+
+      - name: Execute the assigned robot task
+        working-directory: repo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ROBOT_ID: ${{ matrix.id }}
+          ROBOT_LABEL: ${{ matrix.label }}
+          ROBOT_SCOPE: ${{ matrix.scope }}
+          ROBOT_PATHS: ${{ matrix.paths }}
+          ROBOT_BRANCH: ${{ matrix.branch }}
+        run: |
+          mkdir -p docs/robot-checkpoints
+          CHECKPOINT="docs/robot-checkpoints/robot-${ROBOT_ID}.md"
+          if [ ! -f "$CHECKPOINT" ]; then
+            printf '# Robot %s — %s\n\n- Status: lane initialized; task not yet verified.\n- Assigned scope: %s\n- Relevant paths: %s\n- Next action: inspect current implementation and implement the smallest complete, testable improvement in this lane.\n' "$ROBOT_ID" "$ROBOT_LABEL" "$ROBOT_SCOPE" "$ROBOT_PATHS" > "$CHECKPOINT"
+          fi
+          cat > /tmp/robot-prompt.txt <<'PROMPT'
+          You are one of six independent coding robots working on General AI.
+          Read AGENTS.md, docs/AGENT_CHECKPOINT.md, and your own docs/robot-checkpoints/robot-${ROBOT_ID}.md first.
+          Your exclusive assignment is: ${ROBOT_LABEL}
+          Scope: ${ROBOT_SCOPE}
+          Relevant paths: ${ROBOT_PATHS}
+          Work only on your assigned tool. Do not edit another robot's tool or checkpoint.
+          Preserve every existing feature and all six tools. Never touch main, secrets, permissions, billing, or paid services.
+          Continue from your own checkpoint, not from zero. Inspect the actual source and tests before changing anything.
+          Implement a real, bounded improvement; do not merely write a plan. Run the most relevant tests and report exact commands/results. If tests cannot run, state why and do not claim they passed.
+          Do not claim real model inference unless you actually ran a real model with a free worker. Clearly distinguish mocked tests, fallback behavior, and real inference.
+          Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
+          Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
+          PROMPT
+          gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)"
+
+      - name: Test cache hygiene, commit, and persist robot memory
+        working-directory: repo
+        env:
+          ROBOT_BRANCH: ${{ matrix.branch }}
+          ROBOT_ID: ${{ matrix.id }}
+        run: |
+          git add -A
+          if git diff --cached --name-only | grep -E '(^|/)(__pycache__/|[^/]+\.py[co]$|\.pytest_cache/|\.dart_tool/|(^|/)build/)'; then
+            echo "::error::Generated cache/build files detected; refusing to commit."
+            exit 1
+          fi
+          if [ -z "$(git diff --cached --name-only)" ]; then
+            echo "Robot ${ROBOT_ID} made no source/checkpoint changes."
+            exit 0
+          fi
+          git commit -m "Robot ${ROBOT_ID}: persist focused tool improvements"
+          git push origin "${ROBOT_BRANCH}"

@@ -8,3 +8,9 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Flutter and Dart generated artifacts
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies

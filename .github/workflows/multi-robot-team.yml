@@ -7,6 +7,13 @@ on:
       - ".github/workflows/multi-robot-team.yml"
       - "docs/AGENT_CHECKPOINT.md"
   workflow_dispatch:
+    inputs:
+      robot_id:
+        description: "Run one robot only (or all six)"
+        required: true
+        type: choice
+        default: "all"
+        options: ["all", "1", "2", "3", "4", "5", "6"]
 
 permissions:
   contents: write
@@ -18,9 +25,10 @@ concurrency:
 
 jobs:
   robot:
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}
     name: Robot ${{ matrix.id }} — ${{ matrix.label }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       # All six lanes share one free-tier Gemini key. Serialize them to avoid
@@ -61,10 +69,10 @@ jobs:
     steps:
       - name: Require free Gemini API key
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets[format('GEMINI_API_KEY_ROBOT_{0}', matrix.id)] || secrets.GEMINI_API_KEY }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
-            echo "::error::GEMINI_API_KEY is missing. No robot can start without the configured free-tier key."
+            echo "::error::No Gemini key found. Configure GEMINI_API_KEY or an optional per-robot GEMINI_API_KEY_ROBOT_<ID> secret."
             exit 1
           fi
 
@@ -95,7 +103,7 @@ jobs:
       - name: Execute the assigned robot task
         working-directory: repo
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets[format('GEMINI_API_KEY_ROBOT_{0}', matrix.id)] || secrets.GEMINI_API_KEY }}
           ROBOT_ID: ${{ matrix.id }}
           ROBOT_LABEL: ${{ matrix.label }}
           ROBOT_SCOPE: ${{ matrix.scope }}
@@ -121,9 +129,10 @@ jobs:
           Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
           Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
           PROMPT
-          # Retry transient free-tier quota/service errors with a cooldown.
-          # Do not launch all six agents against the same key simultaneously.
-          for attempt in 1 2 3; do
+          # Quota windows can outlast a short retry loop. Use bounded exponential
+          # cooldowns; each robot has its own optional key to avoid shared-key contention.
+          max_attempts=6
+          for attempt in $(seq 1 "$max_attempts"); do
             set +e
             gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)" 2>&1 | tee /tmp/gemini-robot.log
             agent_status=${PIPESTATUS[0]}
@@ -131,9 +140,10 @@ jobs:
             if [ "$agent_status" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in' /tmp/gemini-robot.log; then
-              echo "Transient Gemini quota/service error; waiting 90 seconds before retry (attempt $((attempt + 1))/3)."
-              sleep 90
+            if [ "$attempt" -lt "$max_attempts" ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot.log; then
+              delay=$((attempt * 120))
+              echo "Transient Gemini quota/service error; waiting ${delay}s before retry (attempt $((attempt + 1))/$max_attempts)."
+              sleep "$delay"
               continue
             fi
             exit "$agent_status"

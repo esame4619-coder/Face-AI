@@ -7,6 +7,8 @@ on:
       - ".github/workflows/multi-robot-team.yml"
       - "docs/AGENT_CHECKPOINT.md"
   workflow_dispatch:
+  schedule:
+    - cron: "0 * * * *"
 
 permissions:
   contents: write
@@ -17,7 +19,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  select-robot:
+    name: Select the next hourly robot
+    runs-on: ubuntu-latest
+    outputs:
+      robot_id: ${{ steps.pick.outputs.robot_id }}
+    steps:
+      - id: pick
+        name: Rotate one robot per UTC hour
+        shell: bash
+        run: |
+          hour="$(date -u +%H)"
+          slot=$((10#$hour % 6 + 1))
+          echo "robot_id=$slot" >> "$GITHUB_OUTPUT"
+          echo "This hourly slot is assigned to Robot $slot."
+
   robot:
+    needs: select-robot
+    if: needs.select-robot.outputs.robot_id == matrix.id
     name: Robot ${{ matrix.id }} — ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 40

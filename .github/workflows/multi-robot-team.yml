@@ -36,7 +36,6 @@ jobs:
 
   robot:
     needs: select-robot
-    if: needs.select-robot.outputs.robot_id == matrix.id
     name: Robot ${{ matrix.id }} — ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -77,6 +76,7 @@ jobs:
             paths: "enhancement backend/worker, Flutter image enhancement UI, related tests"
     steps:
       - name: Require free Gemini API key
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
@@ -86,6 +86,7 @@ jobs:
           fi
 
       - name: Checkout the robot's persistent lane
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ROBOT_BRANCH: ${{ matrix.branch }}
@@ -102,14 +103,17 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
 
       - name: Set up Node.js
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install Gemini CLI
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         run: npm install --global @google/gemini-cli
 
       - name: Execute the assigned robot task
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         working-directory: repo
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -141,6 +145,7 @@ jobs:
           gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)"
 
       - name: Test cache hygiene, commit, and persist robot memory
+        if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}
         working-directory: repo
         env:
           ROBOT_BRANCH: ${{ matrix.branch }}

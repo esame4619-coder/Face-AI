@@ -21,7 +21,7 @@ permissions:
 concurrency:
   # Every workflow that can write Robot 3's persistent branch must share this lock.
   # A Robot-3-only run joins the isolated recovery workflow; other team runs stay separate.
-  group: ${{ contains(github.event.head_commit.message, '[robot-3-only]') && 'general-ai-robot-3-voice-cloning' || 'general-ai-six-robot-team' }}
+  group: ${{ (github.event_name == 'workflow_dispatch' && inputs.robot_id == '3' || contains(github.event.head_commit.message, '[robot-3-only]')) && 'general-ai-robot-3-voice-cloning' || 'general-ai-six-robot-team' }}
   cancel-in-progress: false
 
 jobs:

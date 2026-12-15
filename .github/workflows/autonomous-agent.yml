@@ -72,7 +72,9 @@ jobs:
         run: |
           cat > /tmp/agent-prompt.txt <<'PROMPT'
           You are the coding engineer for the existing General AI Android/backend project.
-          Read AGENTS.md. Inspect git status and the latest commit. Do not scan the entire repository.
+          FIRST read AGENTS.md and docs/AGENT_CHECKPOINT.md if it exists. Treat the checkpoint as durable project memory, verify its claims against the current branch, and CONTINUE from its exact "Next task" rather than restarting or repeating completed work.
+          Inspect git status and the latest commit. Do not scan the entire repository.
+          At the end of every successful run, create or update docs/AGENT_CHECKPOINT.md with: timestamp, current branch/commit, last completed task, exact files changed, exact commands and test results, unresolved blockers, and ONE precise next task with relevant file paths. Never mark untested work complete. Keep this checkpoint concise and update it even when the run finds a blocker.
           Choose exactly ONE small, safe, testable improvement from the existing code and tests.
           Prefer a focused Worker Pool regression-test gap in backend/tests; inspect only the directly relevant implementation and test files.
           Preserve the app and all six existing tools. Never scaffold, replace, or redesign the app.
@@ -110,6 +112,11 @@ jobs:
             exit 0
           fi
           git add -A
+          # Python bytecode and test caches are excluded by .gitignore; refuse accidental cache staging as a second guard.
+          if git diff --cached --name-only | grep -E '(^|/)(__pycache__/|[^/]+\.py[co]$|\.pytest_cache/)'; then
+            echo "::error::Refusing to commit generated Python/test cache files."
+            exit 1
+          fi
           git commit -m "Autonomous agent: focused verified improvement"
           git push --set-upstream origin "$BRANCH_NAME"
           gh pr create \

@@ -75,11 +75,11 @@ jobs:
           FIRST read AGENTS.md and docs/AGENT_CHECKPOINT.md if it exists. Treat the checkpoint as durable project memory, verify its claims against the current branch, and CONTINUE from its exact "Next task" rather than restarting or repeating completed work.
           Inspect git status and the latest commit. Do not scan the entire repository.
           At the end of every successful run, create or update docs/AGENT_CHECKPOINT.md with: timestamp, current branch/commit, last completed task, exact files changed, exact commands and test results, unresolved blockers, and ONE precise next task with relevant file paths. Never mark untested work complete. Keep this checkpoint concise and update it even when the run finds a blocker.
-          Choose exactly ONE small, safe, testable improvement from the existing code and tests.
-          Prefer a focused Worker Pool regression-test gap in backend/tests; inspect only the directly relevant implementation and test files.
+          Execute the checkpoint's exact next task first. Do not substitute a preferred task or repeat completed work. If the next task is verification, run the stated commands and record exact outcomes; if it identifies a product gap, implement the smallest complete safe slice and test it.
+          Work with maximum useful effort inside this run's time and free-tier quota: inspect only files directly needed, fix failures you encounter, rerun affected tests, and leave one precise next task in the checkpoint. Never burn time on unrelated audits or broad scans.
           Preserve the app and all six existing tools. Never scaffold, replace, or redesign the app.
           Do not read the full issue backlog or unrelated documentation. Do not modify unrelated files.
-          Add/update a focused test, run that exact test, and report its exact result.
+          Verify the current Android release workflow outcome when relevant, but do not claim an APK exists until the release build and artifact upload both succeed.
           Do not claim real AI inference unless you actually execute a real inference test.
           Do not add paid APIs, hosting, GPU services, subscriptions, secrets, or credentials.
           Do not change secrets, permissions, main branch, or delete data. Do not merge anything.

@@ -142,7 +142,26 @@ jobs:
           Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
           Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
           PROMPT
-          gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)"
+          # Retry transient Gemini free-tier 429 quota windows instead of losing this robot slot.
+          attempt=1
+          max_attempts=5
+          while true; do
+            set +e
+            gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)"
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::Robot task failed after $attempt attempts; its branch remains unchanged and the next scheduled slot can resume from its checkpoint."
+              exit "$status"
+            fi
+            delay=$((attempt * 60))
+            echo "Gemini CLI failed (exit $status); retrying in ${delay}s (attempt $((attempt + 1))/$max_attempts)."
+            sleep "$delay"
+            attempt=$((attempt + 1))
+          done
 
       - name: Test cache hygiene, commit, and persist robot memory
         if: ${{ needs.select-robot.outputs.robot_id == matrix.id }}

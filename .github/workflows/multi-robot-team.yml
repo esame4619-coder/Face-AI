@@ -5,6 +5,7 @@ on:
     branches: [feature/shorts-studio-research]
     paths:
       - ".github/workflows/multi-robot-team.yml"
+      - "docs/AGENT_CHECKPOINT.md"
   workflow_dispatch:
 
 permissions:

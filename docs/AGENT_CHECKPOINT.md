@@ -66,3 +66,10 @@
 - Commits: `390ac9552e7cfa740354eb45e78bf149aca122a9` (implementation), `3060cbc49dcf7511fe1d5613216d651e7ac5b836` (tests), followed by a test cleanup commit.
 - Validation: tests are committed but have not been executed in this environment. No live Chatterbox worker or real voice generation has been verified.
 - Next: run the focused voice quota and audio-engine status tests, then the backend suite; proceed to Voice Profile persistence only after reviewing authentication and Flutter client storage/selection. Keep the work isolated to Robot 3 and do not merge to `main`.
+
+
+## Robot 3 automated regression workflow — 2026-12-16
+- Added `.github/workflows/robot-3-voice-tests.yml` to run focused voice quota/audio-status tests and then the complete `backend/tests` suite on relevant feature-branch pushes or manual dispatch. Uses Python 3.11 and the repository backend requirements; no paid service or secret required.
+- Added tests cover quota refund on failed Chatterbox attempts and retaining quota on successful valid audio.
+- The workflow file was committed, but GitHub Actions has not yet returned a run for its commit; execution is unverified. Do not treat tests as passed.
+- Current next task: inspect the Actions result when it appears; repair any failing tests; only then proceed with reusable Voice Profile storage/UI after checking user authentication and Flutter client architecture.

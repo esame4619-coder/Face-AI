@@ -58,3 +58,11 @@
 - Commits on `feature/shorts-studio-research`: `ab1243c504542f6a08b0211a62eb777c953617a1` (implementation), `1299dabe33a1969d8038ee4f40c5a6b356547aef` (tests).
 - Validation: test file added, but no GitHub Actions run is associated with the test commit yet; tests have not been executed in this environment. No live Chatterbox worker or voice inference was verified.
 - Next: run focused audio status/dispatch tests and full backend suite; then address reusable Voice Profile persistence and UI selection. Keep all changes isolated; do not merge to `main`.
+
+
+## Robot 3 voice quota accounting fix — 2026-12-16
+- Updated `backend/worker_pool.py`: Chatterbox dynamic-worker quota reservations are now refunded when a generation attempt returns an error, invalid/empty non-audio output, or raises during the request. Successful valid audio keeps its quota charge. Refund is performed transactionally in SQLite and is bounded at zero.
+- Added `backend/tests/test_voice_worker_quota.py` covering failed-generation refund and successful-generation quota retention.
+- Commits: `390ac9552e7cfa740354eb45e78bf149aca122a9` (implementation), `3060cbc49dcf7511fe1d5613216d651e7ac5b836` (tests), followed by a test cleanup commit.
+- Validation: tests are committed but have not been executed in this environment. No live Chatterbox worker or real voice generation has been verified.
+- Next: run the focused voice quota and audio-engine status tests, then the backend suite; proceed to Voice Profile persistence only after reviewing authentication and Flutter client storage/selection. Keep the work isolated to Robot 3 and do not merge to `main`.

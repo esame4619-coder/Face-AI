@@ -136,7 +136,8 @@ jobs:
           PROMPT
           # Try the lightweight free-tier model first, then a stable Flash fallback.
           # Respect rate-limit reset windows without burning a full hour on one robot.
-          models=(gemini-2.5-flash-lite gemini-2.5-flash)
+          # Gemini API rejected 2.5-flash-lite with ModelNotFoundError; use the currently advertised 3.5 model first.
+          models=(gemini-3.5-flash-lite gemini-2.5-flash)
           for model in "${models[@]}"; do
             max_attempts=3
             for attempt in $(seq 1 "$max_attempts"); do

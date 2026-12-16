@@ -49,3 +49,12 @@
 - Latest execution failed before agent work because Gemini returned `ModelNotFoundError` for `gemini-2.5-flash-lite` (HTTP 404); this is not a voice-cloning source-code failure.
 - Workflow model order corrected to `gemini-3.5-flash-lite`, then `gemini-2.5-flash`.
 - Resume: run only Robot 3 on `agent/robot-3-voice-cloning`; inspect its own checkpoint and Chatterbox implementation, make a bounded code change, run tests, and persist the result. Do not claim real voice inference unless a live free worker completes it.
+
+
+## Robot 3 dynamic-worker status fix — 2026-12-16
+- Updated `backend/audio_engines.py` to health-probe dynamically registered `voice` and `songs` workers, not merely trust their heartbeat. The status API now reports registered/healthy dynamic-worker counts and marks an engine online only when a dynamic worker's `/health` endpoint confirms `status=online`.
+- This fixes a UI-visible false-offline condition: the Flutter status card previously checked only `voice_clone.online` / `music_generation.online`, while the API exposed dynamic workers only as `dynamic_workers_available`.
+- Added `backend/tests/test_audio_engine_status.py` for healthy and unhealthy dynamic-worker status aggregation.
+- Commits on `feature/shorts-studio-research`: `ab1243c504542f6a08b0211a62eb777c953617a1` (implementation), `1299dabe33a1969d8038ee4f40c5a6b356547aef` (tests).
+- Validation: test file added, but no GitHub Actions run is associated with the test commit yet; tests have not been executed in this environment. No live Chatterbox worker or voice inference was verified.
+- Next: run focused audio status/dispatch tests and full backend suite; then address reusable Voice Profile persistence and UI selection. Keep all changes isolated; do not merge to `main`.

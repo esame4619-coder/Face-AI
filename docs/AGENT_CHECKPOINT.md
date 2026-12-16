@@ -128,3 +128,9 @@
 - Trigger commit message includes `[robot-3-only]`; workflow path trigger is `docs/AGENT_CHECKPOINT.md`. Robot 3 must continue from the current checkpoint and its own branch, make a bounded source improvement, run focused tests, and update `docs/robot-checkpoints/robot-3.md`.
 - Do not merge its branch automatically. Inspect its run/job logs and resulting branch commit after completion.
 - Latest validation observed before dispatch: Robot 3 voice test workflow run #11 (ID 49702099342) succeeded; general Backend API Tests run #241 (ID 49702099579) succeeded. Release APK run #162 (ID 49702016234) remained in progress at dependency installation; artifact list was empty at that moment.
+
+## Manager continuation — 2026-12-16
+- User requested continued implementation without interim progress reports.
+- Launch the full six-robot matrix from the feature branch (not a Robot-3-only run). The matrix is intentionally serialized because the robots share a free-tier Gemini credential and parallel runs previously exhausted quota.
+- Each specialist must resume only its own persistent lane, implement and test a bounded improvement, and save its own checkpoint. No merge to main and no paid services.
+- Manager follow-up: inspect all six job outcomes, lane commits, and CI results; only report verified work and blockers.

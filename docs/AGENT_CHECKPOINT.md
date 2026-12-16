@@ -92,3 +92,10 @@
 - Fix commit: `62a6d11991df27f1903c2c3826ba59ccd1603041` on `feature/shorts-studio-research`.
 - Validation after fix is pending; do not mark Voice Profile tests as passing until a new CI run confirms it. The earlier full Flutter run had 8 passing tests and 2 failing Voice Profile save/delete setup tests; delete itself was not the cause, because both failures occurred while creating the initial profile.
 - No APK artifact or live Chatterbox inference has been verified in this step. Continue by checking the new Actions runs for this fix, then inspect audio router authentication and the Android build workflow.
+
+
+## Audio worker status test correction — 2026-12-16
+- Robot 3 voice-test workflow run #8 (run ID 49701864317) exposed one failing assertion in `test_audio_engine_status.py`: the test expects a registered-but-unhealthy worker to count as configured but offline. The implementation previously marked configured only when a health probe passed.
+- Corrected `backend/audio_engines.py` so any registered dynamic worker marks the engine configured, while only a healthy worker marks it online. This preserves the important distinction between deployment/configuration and current reachability.
+- Implementation fix commit: `64bc2819e75c4296050b7244af19204fad46228f` on `feature/shorts-studio-research`. CI rerun pending.
+- The Voice Profile immutable-list fix is committed as `62a6d11991df27f1903c2c3826ba59ccd1603041`; its combined Android validation workflow was still running when this checkpoint was updated. Check its final result before claiming Flutter tests or Android build passed.

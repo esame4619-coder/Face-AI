@@ -73,3 +73,14 @@
 - Added tests cover quota refund on failed Chatterbox attempts and retaining quota on successful valid audio.
 - The workflow file was committed, but GitHub Actions has not yet returned a run for its commit; execution is unverified. Do not treat tests as passed.
 - Current next task: inspect the Actions result when it appears; repair any failing tests; only then proceed with reusable Voice Profile storage/UI after checking user authentication and Flutter client architecture.
+
+
+## Robot 3 reusable Voice Profiles — 2026-12-16
+- Added `lib/voice_profile_store.dart`: app-private, on-device profile storage under the app documents directory. Profiles keep a display name, original sample filename, creation time, and a generated sample filename; manifest updates are written via a temporary file then renamed.
+- Added validation: non-empty name (max 40 chars), supported audio extensions only, sample size 1–30 MiB, safe basename-only paths, and bounded sample reads. Delete removes both the selected profile metadata and its audio sample.
+- Integrated into the Voice Cloning screen in `lib/main.dart`: load saved profiles when the screen opens, choose an existing profile, save the selected sample after explicit consent, and delete a selected profile after confirmation. Selecting a saved profile restores its audio bytes for the existing Chatterbox request; the sample is uploaded for each generation, but the user does not need to pick it from the gallery again.
+- Important scope: profiles are stored locally on the same device only. They are not synced to the backend or other devices. This avoids placing personal voice samples in shared backend storage while the app currently has only a shared API-key authentication model and no per-user identity.
+- Added `test/voice_profile_store_test.dart` for save/read round-trip, deletion, traversal protection, and invalid name/format/size rejection.
+- Updated `.github/workflows/robot-3-voice-tests.yml` to run focused and full backend tests, then Flutter profile tests and static analysis for the voice implementation.
+- Validation status: source and tests are committed, but GitHub Actions has not yet returned a run for the relevant commits. Flutter tests/analyzer and backend tests therefore remain unverified; no real Chatterbox worker or inference is online/confirmed.
+- Next: inspect CI results and fix any compile/test failures; then verify voice profile UI on Android and test an actual Chatterbox generation with a live worker. Keep work on `feature/shorts-studio-research`; do not merge to `main`.

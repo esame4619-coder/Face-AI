@@ -132,6 +132,31 @@ def test_audio_dispatch_refuses_unsafe_ace_step_download_url(monkeypatch, tmp_pa
     import pytest
     with pytest.raises(RuntimeError, match="No music worker"):
         asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))
+    assert worker_pool._used_today("song-worker") == 0
+
+
+def test_ace_step_failed_task_refunds_reserved_quota(monkeypatch, tmp_path):
+    setup_workers(monkeypatch, tmp_path, [("song-worker", "songs", "https://songs.example")])
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs):
+            return FakeResponse(payload={"status": "online"})
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                return FakeResponse(payload={"data": {"task_id": "task-failed"}})
+            return FakeResponse(payload={"data": [{"status": 2, "result": "[]"}]})
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    monkeypatch.setattr(worker_pool.asyncio, "sleep", no_sleep)
+    import pytest
+    with pytest.raises(RuntimeError, match="No music worker"):
+        asyncio.run(worker_pool.dispatch_ace_step({"prompt": "will-fail"}))
+    assert worker_pool._used_today("song-worker") == 0
 
 
 def test_legacy_static_facefusion_workers_are_not_misrouted_to_audio(monkeypatch, tmp_path):
@@ -196,5 +221,5 @@ def test_ace_step_dynamic_dispatch_fails_over_to_next_music_worker(monkeypatch, 
         "https://song-a.example/release_task",
         "https://song-b.example/release_task",
     ]
-    assert worker_pool._used_today("song-a") == 1
-    assert worker_pool._used_today("song-b") == 1
+    assert worker_pool._used_today("song-a") == 0  # failed submit is refunded
+    assert worker_pool._used_today("song-b") == 1  # successful audio remains charged

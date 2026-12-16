@@ -481,56 +481,63 @@ async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
                     if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
                         errors.append(f"{worker['name']}: daily quota reached")
                         continue
-                    submitted = await client.post(base + "/release_task", json=payload, headers=headers)
-                    submitted.raise_for_status()
-                    task_id = (submitted.json().get("data") or {}).get("task_id")
-                    if not task_id:
-                        raise RuntimeError("ACE-Step did not return task_id")
-                    deadline = asyncio.get_running_loop().time() + _REQUEST_TIMEOUT - 15
-                    task_result = None
-                    while asyncio.get_running_loop().time() < deadline:
-                        await asyncio.sleep(5)
-                        queried = await client.post(
-                            base + "/query_result",
-                            json={"task_id_list": [task_id]},
-                            headers=headers,
-                        )
-                        queried.raise_for_status()
-                        entries = queried.json().get("data") or []
-                        if not entries:
-                            continue
-                        entry = entries[0]
-                        if entry.get("status") == 2:
-                            raise RuntimeError("ACE-Step task failed")
-                        if entry.get("status") == 1:
-                            raw = entry.get("result", "[]")
-                            try:
-                                parsed = json.loads(raw) if isinstance(raw, str) else raw
-                            except json.JSONDecodeError:
-                                parsed = []
-                            task_result = parsed[0] if isinstance(parsed, list) and parsed else parsed if isinstance(parsed, dict) else None
-                            break
-                    if not task_result or not task_result.get("file"):
-                        raise TimeoutError("ACE-Step task timed out or returned no file")
-                    audio_url = urljoin(base + "/", str(task_result["file"]))
-                    # Never allow a worker to redirect the manager to an unrelated host.
-                    from urllib.parse import urlparse
-                    parsed_audio = urlparse(audio_url)
-                    parsed_base = urlparse(base)
-                    if (
-                        parsed_audio.scheme != parsed_base.scheme
-                        or parsed_audio.hostname != parsed_base.hostname
-                        or parsed_audio.port != parsed_base.port
-                        or parsed_audio.username
-                        or parsed_audio.password
-                    ):
-                        raise RuntimeError("ACE-Step returned an unsafe audio URL")
-                    audio = await client.get(audio_url, headers=headers)
-                    audio.raise_for_status()
-                    media_type = audio.headers.get("content-type", "audio/mpeg").split(";")[0]
-                    if not audio.content or len(audio.content) > _MAX_AUDIO_RESULT_BYTES or not (media_type.startswith("audio/") or media_type == "application/octet-stream"):
-                        raise RuntimeError("ACE-Step returned invalid audio")
-                    return audio.content, worker["name"]
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    completed = False
+                    try:
+                        submitted = await client.post(base + "/release_task", json=payload, headers=headers)
+                        submitted.raise_for_status()
+                        task_id = (submitted.json().get("data") or {}).get("task_id")
+                        if not task_id:
+                            raise RuntimeError("ACE-Step did not return task_id")
+                        deadline = asyncio.get_running_loop().time() + _REQUEST_TIMEOUT - 15
+                        task_result = None
+                        while asyncio.get_running_loop().time() < deadline:
+                            await asyncio.sleep(5)
+                            queried = await client.post(
+                                base + "/query_result",
+                                json={"task_id_list": [task_id]},
+                                headers=headers,
+                            )
+                            queried.raise_for_status()
+                            entries = queried.json().get("data") or []
+                            if not entries:
+                                continue
+                            entry = entries[0]
+                            if entry.get("status") == 2:
+                                raise RuntimeError("ACE-Step task failed")
+                            if entry.get("status") == 1:
+                                raw = entry.get("result", "[]")
+                                try:
+                                    parsed = json.loads(raw) if isinstance(raw, str) else raw
+                                except json.JSONDecodeError:
+                                    parsed = []
+                                task_result = parsed[0] if isinstance(parsed, list) and parsed else parsed if isinstance(parsed, dict) else None
+                                break
+                        if not task_result or not task_result.get("file"):
+                            raise TimeoutError("ACE-Step task timed out or returned no file")
+                        audio_url = urljoin(base + "/", str(task_result["file"]))
+                        # Never allow a worker to redirect the manager to an unrelated host.
+                        from urllib.parse import urlparse
+                        parsed_audio = urlparse(audio_url)
+                        parsed_base = urlparse(base)
+                        if (
+                            parsed_audio.scheme != parsed_base.scheme
+                            or parsed_audio.hostname != parsed_base.hostname
+                            or parsed_audio.port != parsed_base.port
+                            or parsed_audio.username
+                            or parsed_audio.password
+                        ):
+                            raise RuntimeError("ACE-Step returned an unsafe audio URL")
+                        audio = await client.get(audio_url, headers=headers)
+                        audio.raise_for_status()
+                        media_type = audio.headers.get("content-type", "audio/mpeg").split(";")[0]
+                        if not audio.content or len(audio.content) > _MAX_AUDIO_RESULT_BYTES or not (media_type.startswith("audio/") or media_type == "application/octet-stream"):
+                            raise RuntimeError("ACE-Step returned invalid audio")
+                        completed = True
+                        return audio.content, worker["name"]
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
     raise RuntimeError("No music worker could process this request. " + "; ".join(errors[-3:]))

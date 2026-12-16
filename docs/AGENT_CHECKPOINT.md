@@ -115,3 +115,9 @@
 - Failure 2: `backend/tests/test_audio_worker_dispatch.py` still expected a failed first worker to consume quota. The quota-refund behavior is intentional; updated the assertion to expect zero use for the failed worker while the successful fallback worker remains charged.
 - Test updates committed on `feature/shorts-studio-research`: `d9018d92b876c62cc113334e197f26273cecd3ca` and `27fc40052fe70c60dd8f3133f2a1851dd0159b3c`. CI rerun pending.
 - APK release workflow run #162 (ID 49702016234) was observed in progress after enabling the feature-branch trigger. Check final status and artifact availability before claiming a release APK exists.
+
+
+## Latest validation queue — 2026-12-16
+- The follow-up Robot 3 test run for the latest compatibility fixes is queued as run #11, ID 49702099342; the general backend API suite is queued as run #241, ID 49702099579. The earlier run #10 was cancelled by a subsequent push before completion.
+- Release APK workflow run #162, ID 49702016234, has completed Android scaffold creation and is currently installing Flutter dependencies. Analyze, widget tests, release APK build, and artifact upload have not yet run at last inspection.
+- Do not claim final test success or APK availability until these runs complete and an APK artifact is listed.

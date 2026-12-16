@@ -64,7 +64,7 @@ def test_dynamic_chatterbox_dispatch_fails_over_and_counts_only_attempted_worker
     assert name == "voice-b"
     assert media == "audio/wav"
     assert attempted == ["https://voice-a.example/generate", "https://voice-b.example/generate"]
-    assert worker_pool._used_today("voice-a") == 1
+    assert worker_pool._used_today("voice-a") == 0  # failed attempts are refunded
     assert worker_pool._used_today("voice-b") == 1
     assert worker_pool._used_today("music-only") == 0
 

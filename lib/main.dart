@@ -1172,6 +1172,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     try {
       final profile = matches.first;
       final bytes = await (await _voiceProfileStore()).readSample(profile);
+      final directory = await getApplicationDocumentsDirectory();
       if (!mounted) return;
       setState(() {
         selectedVoiceProfileId = id;
@@ -1179,7 +1180,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
           name: profile.originalFileName,
           size: bytes.length,
           bytes: bytes,
-          path: '${(await getApplicationDocumentsDirectory()).path}/voice_profiles/${profile.fileName}',
+          path: '${directory.path}${Platform.pathSeparator}voice_profiles${Platform.pathSeparator}${profile.fileName}',
         );
         if (name.text.trim().isEmpty) name.text = profile.name;
       });

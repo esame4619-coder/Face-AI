@@ -1,0 +1,46 @@
+name: General AI — Robot 3 Voice Tests
+
+on:
+  push:
+    branches: [feature/shorts-studio-research]
+    paths:
+      - "backend/audio_engines.py"
+      - "backend/worker_pool.py"
+      - "backend/worker_registry.py"
+      - "backend/tests/**"
+      - ".github/workflows/robot-3-voice-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: general-ai-robot-3-voice-tests
+  cancel-in-progress: false
+
+jobs:
+  voice-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/shorts-studio-research
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies and pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pytest
+      - name: Run focused voice and audio status tests
+        env:
+          PYTHONPATH: backend
+        run: |
+          pytest -q backend/tests/test_voice_worker_quota.py backend/tests/test_audio_engine_status.py
+      - name: Run complete backend test suite
+        env:
+          PYTHONPATH: backend
+        run: pytest -q backend/tests

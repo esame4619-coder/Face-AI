@@ -44,3 +44,8 @@
 - Exact evidence: job "Robot 3 — Voice Cloning", job ID 152881525093; final status exit code 1. No Robot 3 source changes were committed, and no voice-cloning inference was verified.
 - Recovery change committed on `feature/shorts-studio-research`: `b3ee688fd400cfe9b9c4222484f69854b8c26ef0`. Updated `.github/workflows/multi-robot-team.yml` to try free-tier `gemini-2.5-flash-lite` then `gemini-2.5-flash`, with bounded 90s/180s retries per model for transient quota/service failures.
 - Next action: run Robot 3 only using the `[robot-3-only]` checkpoint-triggered push. Verify the new workflow run and inspect its job logs before claiming progress. If both free models are quota-blocked, preserve the checkpoint and wait for quota reset; do not use paid services or claim work completed.
+
+## Robot 3 recovery — 2026-12-16
+- Latest execution failed before agent work because Gemini returned `ModelNotFoundError` for `gemini-2.5-flash-lite` (HTTP 404); this is not a voice-cloning source-code failure.
+- Workflow model order corrected to `gemini-3.5-flash-lite`, then `gemini-2.5-flash`.
+- Resume: run only Robot 3 on `agent/robot-3-voice-cloning`; inspect its own checkpoint and Chatterbox implementation, make a bounded code change, run tests, and persist the result. Do not claim real voice inference unless a live free worker completes it.

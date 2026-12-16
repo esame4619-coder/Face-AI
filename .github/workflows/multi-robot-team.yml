@@ -134,25 +134,32 @@ jobs:
           Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
           Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
           PROMPT
-          # Quota windows can outlast a short retry loop. Use bounded exponential
-          # cooldowns; each robot has its own optional key to avoid shared-key contention.
-          max_attempts=6
-          for attempt in $(seq 1 "$max_attempts"); do
-            set +e
-            gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)" 2>&1 | tee /tmp/gemini-robot.log
-            agent_status=${PIPESTATUS[0]}
-            set -e
-            if [ "$agent_status" -eq 0 ]; then
-              exit 0
-            fi
-            if [ "$attempt" -lt "$max_attempts" ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot.log; then
-              delay=$((attempt * 120))
-              echo "Transient Gemini quota/service error; waiting ${delay}s before retry (attempt $((attempt + 1))/$max_attempts)."
-              sleep "$delay"
-              continue
-            fi
-            exit "$agent_status"
+          # Try the lightweight free-tier model first, then a stable Flash fallback.
+          # Respect rate-limit reset windows without burning a full hour on one robot.
+          models=(gemini-2.5-flash-lite gemini-2.5-flash)
+          for model in "${models[@]}"; do
+            max_attempts=3
+            for attempt in $(seq 1 "$max_attempts"); do
+              set +e
+              gemini --model "$model" --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-prompt.txt)" 2>&1 | tee /tmp/gemini-robot.log
+              agent_status=${PIPESTATUS[0]}
+              set -e
+              if [ "$agent_status" -eq 0 ]; then
+                exit 0
+              fi
+              if ! grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot.log; then
+                exit "$agent_status"
+              fi
+              if [ "$attempt" -lt "$max_attempts" ]; then
+                delay=$((attempt * 90))
+                echo "Gemini model $model is rate-limited/unavailable; waiting ${delay}s before retry (attempt $((attempt + 1))/$max_attempts)."
+                sleep "$delay"
+              fi
+            done
+            echo "Model $model exhausted transient retries; trying the next free model."
           done
+          echo "::error::All configured free Gemini models are unavailable or quota-limited."
+          exit 1
 
       - name: Test cache hygiene, commit, and persist robot memory
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.robot_id == 'all' || inputs.robot_id == matrix.id) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[robot-3-only]') || matrix.id == '3') }}

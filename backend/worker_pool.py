@@ -139,6 +139,21 @@ def _try_reserve_job(name: str, daily_limit: int) -> bool:
         return True
 
 
+def _release_reserved_job(name: str, day: str) -> None:
+    """Refund one reservation when a voice worker did not complete a valid job."""
+    with sqlite3.connect(_db_path(), timeout=30, isolation_level=None) as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS worker_usage (
+            worker TEXT NOT NULL, day TEXT NOT NULL, jobs INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(worker, day)
+        )""")
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "UPDATE worker_usage SET jobs=MAX(0, jobs-1) WHERE worker=? AND day=?",
+            (name, day),
+        )
+        db.execute("COMMIT")
+
+
 async def pool_status() -> dict[str, Any]:
     workers = _workers()
     status = []
@@ -414,19 +429,26 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
                     if not health.is_success or health.json().get("status") != "online":
                         errors.append(f"{worker['name']}: unhealthy")
                         continue
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
                     if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
                         errors.append(f"{worker['name']}: daily quota reached")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/generate",
-                        data=data,
-                        files={"reference_audio": (filename, reference_audio, content_type)},
-                        headers=headers,
-                    )
-                    media_type = response.headers.get("content-type", "application/octet-stream").split(";")[0]
-                    if response.is_success and response.content and media_type.startswith("audio/"):
-                        return response.content, worker["name"], media_type
-                    errors.append(f"{worker['name']}: HTTP {response.status_code} or invalid audio")
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/generate",
+                            data=data,
+                            files={"reference_audio": (filename, reference_audio, content_type)},
+                            headers=headers,
+                        )
+                        media_type = response.headers.get("content-type", "application/octet-stream").split(";")[0]
+                        if response.is_success and response.content and media_type.startswith("audio/"):
+                            completed = True
+                            return response.content, worker["name"], media_type
+                        errors.append(f"{worker['name']}: HTTP {response.status_code} or invalid audio")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
     raise RuntimeError("No voice worker could process this request. " + "; ".join(errors[-3:]))

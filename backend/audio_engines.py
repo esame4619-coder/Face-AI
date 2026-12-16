@@ -80,21 +80,51 @@ def _resolve_audio_url(base_url: str, file_value: str) -> str:
         raise HTTPException(502, "محرك الأغاني أعاد رابط ملف غير آمن.")
     return result
 
-@router.get("/api/audio-engines/status")
-async def audio_engines_status():
-    """Report configured and currently reachable audio workers without exposing secrets."""
-    voice, music = await asyncio.gather(
-        _probe_audio_engine("CHATTERBOX_URL", "CHATTERBOX_API_KEY"),
-        _probe_audio_engine("ACESTEP_URL", "ACESTEP_API_KEY"),
-    )
+async def _probe_dynamic_workers(capability: str) -> list[dict]:
+    """Check live registered workers; a recent heartbeat alone is not proof of health."""
     try:
         from worker_registry import registered_workers
-        if registered_workers("voice"):
-            voice["dynamic_workers_available"] = True
-        if registered_workers("songs"):
-            music["dynamic_workers_available"] = True
+        workers = registered_workers(capability)
     except (OSError, RuntimeError, sqlite3.Error):
-        pass
+        return []
+
+    semaphore = asyncio.Semaphore(8)
+
+    async def probe(worker: dict) -> dict:
+        headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker.get("api_key") else {}
+        async with semaphore:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    response = await client.get(worker["url"] + "/health", headers=headers)
+                    online = response.is_success and response.json().get("status") == "online"
+                return {"name": worker["name"], "online": online}
+            except Exception:
+                return {"name": worker["name"], "online": False}
+
+    return await asyncio.gather(*(probe(worker) for worker in workers))
+
+
+@router.get("/api/audio-engines/status")
+async def audio_engines_status():
+    """Report configured and reachable static and dynamic audio workers without exposing secrets."""
+    voice, music, dynamic_voice, dynamic_music = await asyncio.gather(
+        _probe_audio_engine("CHATTERBOX_URL", "CHATTERBOX_API_KEY"),
+        _probe_audio_engine("ACESTEP_URL", "ACESTEP_API_KEY"),
+        _probe_dynamic_workers("voice"),
+        _probe_dynamic_workers("songs"),
+    )
+    for state, workers, engine in (
+        (voice, dynamic_voice, "Chatterbox-Multilingual"),
+        (music, dynamic_music, "ACE-Step"),
+    ):
+        healthy = sum(1 for worker in workers if worker["online"])
+        state["dynamic_workers_available"] = bool(workers)
+        state["dynamic_workers_online"] = healthy
+        state["dynamic_workers_registered"] = len(workers)
+        if healthy:
+            state["configured"] = True
+            state["online"] = True
+            state["engine"] = state.get("engine") or engine
     return {"voice_clone": voice, "music_generation": music}
 
 

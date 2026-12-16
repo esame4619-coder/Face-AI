@@ -106,7 +106,7 @@ class VoiceProfileStore {
       id: id,
       name: cleanName,
       fileName: fileName,
-      originalFileName: originalFileName.split('/').last.split(r'\\').last,
+      originalFileName: originalFileName.replaceAll(String.fromCharCode(92), '/').split('/').last,
       createdAt: now,
     );
     try {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -48,6 +49,36 @@ void main() {
 
     expect(await store.load(), isEmpty);
     expect(await sample.exists(), isFalse);
+  });
+
+  test('ignores manifest entries that try to escape the profile directory', () async {
+    final profileDirectory = Directory('${temporaryDirectory.path}${Platform.pathSeparator}voice_profiles');
+    await profileDirectory.create(recursive: true);
+    await File('${temporaryDirectory.path}${Platform.pathSeparator}outside.wav').writeAsBytes([1, 2]);
+    await File('${profileDirectory.path}${Platform.pathSeparator}profiles.json').writeAsString(
+      jsonEncode({
+        'version': 1,
+        'profiles': [{
+          'id': 'unsafe',
+          'name': 'unsafe',
+          'file_name': '../outside.wav',
+          'original_file_name': 'outside.wav',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        }],
+      }),
+    );
+
+    expect(await store.load(), isEmpty);
+    await expectLater(
+      store.readSample(VoiceProfile(
+        id: 'unsafe',
+        name: 'unsafe',
+        fileName: r'..\\outside.wav',
+        originalFileName: 'outside.wav',
+        createdAt: DateTime.now().toUtc(),
+      )),
+      throwsFormatException,
+    );
   });
 
   test('rejects empty names, unsupported formats and oversized samples', () async {

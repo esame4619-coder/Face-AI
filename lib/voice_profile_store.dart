@@ -136,10 +136,11 @@ class VoiceProfileStore {
     }
     final file = File('${_directory.path}${Platform.pathSeparator}${profile.fileName}');
     if (!await file.exists()) throw const FileSystemException('عينة الصوت المحفوظة غير موجودة.');
-    final bytes = await file.readAsBytes();
-    if (bytes.isEmpty || bytes.length > maxSampleBytes) {
+    final size = await file.length();
+    if (size == 0 || size > maxSampleBytes) {
       throw const FormatException('عينة الصوت المحفوظة غير صالحة أو أكبر من 30 ميجابايت.');
     }
+    final bytes = await file.readAsBytes();
     return bytes;
   }
 

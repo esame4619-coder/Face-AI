@@ -72,17 +72,24 @@ jobs:
           Run the focused tests and report exact commands/results. Do not claim real inference unless you actually run Chatterbox against a live free worker. If no live worker exists, clearly report that blocker while still completing code/tests.
           Update docs/robot-checkpoints/robot-3.md with exact changed files, tests, results, blockers, and one precise next task.
           PROMPT
-          max_attempts=6
+          max_attempts=2
           for attempt in $(seq 1 "$max_attempts"); do
             set +e
             gemini --model gemini-3.5-flash-lite --skip-trust --approval-mode yolo --prompt "$(cat /tmp/robot-3-prompt.txt)" 2>&1 | tee /tmp/gemini-robot-3.log
             agent_status=${PIPESTATUS[0]}
             set -e
             if [ "$agent_status" -eq 0 ]; then exit 0; fi
-            if [ "$attempt" -lt "$max_attempts" ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot-3.log; then
-              delay=$((attempt * 120))
-              echo "Gemini quota/service cooldown: waiting ${delay}s before retry $((attempt + 1))/$max_attempts."
-              sleep "$delay"
+
+            # A 429 quota-exhaustion response is not a transient outage. Retrying
+            # the same free-tier key only burns runner time and cannot restore quota.
+            if grep -Eqi '429|RESOURCE_EXHAUSTED|quota exceeded|daily limit' /tmp/gemini-robot-3.log; then
+              echo "::error::Robot 3 is blocked by Gemini quota exhaustion. Stop here; retry only after quota reset or a separately configured Robot 3 key."
+              exit "$agent_status"
+            fi
+
+            if [ "$attempt" -lt "$max_attempts" ] && grep -Eqi '503|temporarily unavailable|UNAVAILABLE|upstream timeout' /tmp/gemini-robot-3.log; then
+              echo "Transient Gemini service error; waiting 120s before one retry."
+              sleep 120
               continue
             fi
             exit "$agent_status"

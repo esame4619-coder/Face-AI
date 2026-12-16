@@ -37,3 +37,10 @@
 - Validation triggered for commit `563289d3ebd6880fbb8de1503311c045f7a9992b`: Shorts feature validation run #49646202542 is currently in progress; android-build job is running. No result claimed yet.
 - The six-robot workflow itself has not yet been observed starting for this commit; do not claim the serialized matrix is validated until its Actions run appears and its jobs complete.
 - Next task: inspect run #49646202542 to completion; confirm whether the multi-robot workflow starts; then inspect its first sequential robot job and verify that the retry/backoff works. Keep all changes on this feature branch and do not merge.
+
+
+## Recovery execution — 2026-12-16
+- Latest observed six-robot workflow run: #8, run ID 49639284855. Robot 3 reached Gemini CLI but failed after five attempts because Gemini returned HTTP 503 and HTTP 429 (free-tier input-token-per-minute quota); the other five matrix entries were skipped by the one-robot-per-slot selector.
+- Exact evidence: job "Robot 3 — Voice Cloning", job ID 152881525093; final status exit code 1. No Robot 3 source changes were committed, and no voice-cloning inference was verified.
+- Recovery change committed on `feature/shorts-studio-research`: `b3ee688fd400cfe9b9c4222484f69854b8c26ef0`. Updated `.github/workflows/multi-robot-team.yml` to try free-tier `gemini-2.5-flash-lite` then `gemini-2.5-flash`, with bounded 90s/180s retries per model for transient quota/service failures.
+- Next action: run Robot 3 only using the `[robot-3-only]` checkpoint-triggered push. Verify the new workflow run and inspect its job logs before claiming progress. If both free models are quota-blocked, preserve the checkpoint and wait for quota reset; do not use paid services or claim work completed.

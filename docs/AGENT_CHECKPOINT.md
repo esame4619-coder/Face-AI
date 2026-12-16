@@ -107,3 +107,11 @@
 - Workflow change commit: `db9b9b75830e68582159efffe92fb3b77a02ebb4`.
 - This should trigger an isolated release APK build for the development branch; wait for the GitHub Actions run and uploaded artifact before claiming a build succeeded or providing an APK.
 - Latest Robot 3 voice-test rerun after the audio status correction was still in progress at checkpoint time; inspect run #9 (ID 49701952113) for final focused tests, full backend suite, Flutter profile tests, and analyzer results.
+
+
+## Full backend suite compatibility fixes — 2026-12-16
+- Robot 3 workflow run #9 (ID 49701952113) passed the focused voice quota/audio-status tests, then the full backend suite reported 2 failures, 111 passed, 1 skipped.
+- Failure 1: `backend/tests/test_api.py` still expected the old two-field audio status response. Updated it to assert the three dynamic-worker metadata fields and false/zero values when no workers are registered.
+- Failure 2: `backend/tests/test_audio_worker_dispatch.py` still expected a failed first worker to consume quota. The quota-refund behavior is intentional; updated the assertion to expect zero use for the failed worker while the successful fallback worker remains charged.
+- Test updates committed on `feature/shorts-studio-research`: `d9018d92b876c62cc113334e197f26273cecd3ca` and `27fc40052fe70c60dd8f3133f2a1851dd0159b3c`. CI rerun pending.
+- APK release workflow run #162 (ID 49702016234) was observed in progress after enabling the feature-branch trigger. Check final status and artifact availability before claiming a release APK exists.

@@ -65,7 +65,7 @@ class VoiceProfileStore {
         // Never trust a path from the manifest; only accept a plain file name.
         if (profile.fileName.isEmpty ||
             profile.fileName.contains('/') ||
-            profile.fileName.contains(r'\\') ||
+            profile.fileName.contains(String.fromCharCode(92)) ||
             !await File('${_directory.path}${Platform.pathSeparator}${profile.fileName}').exists()) {
           continue;
         }

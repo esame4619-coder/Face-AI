@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'video_planner.dart';
+import 'voice_profile_store.dart';
 
 void main() {
   runApp(const GeneralAI());
@@ -1120,7 +1121,156 @@ class AudioStudioPage extends StatefulWidget {
 class _AudioStudioPageState extends State<AudioStudioPage> {
   final name = TextEditingController(); final lyrics = TextEditingController(); final prompt = TextEditingController();
   PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'حزين'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
+  List<VoiceProfile> voiceProfiles = [];
+  String? selectedVoiceProfileId;
+  bool isLoadingVoiceProfiles = false;
   bool get clone => widget.mode == 'voice'; bool get change => widget.mode == 'changevoice';
+
+  @override
+  void initState() {
+    super.initState();
+    if (clone) _loadVoiceProfiles();
+  }
+
+  Future<VoiceProfileStore> _voiceProfileStore() async =>
+      VoiceProfileStore(await getApplicationDocumentsDirectory());
+
+  Future<void> _loadVoiceProfiles() async {
+    if (isLoadingVoiceProfiles) return;
+    setState(() => isLoadingVoiceProfiles = true);
+    try {
+      final profiles = await (await _voiceProfileStore()).load();
+      if (!mounted) return;
+      setState(() {
+        voiceProfiles = profiles;
+        if (!profiles.any((item) => item.id == selectedVoiceProfileId)) {
+          selectedVoiceProfileId = null;
+        }
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر قراءة نماذج الصوت المحفوظة: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoadingVoiceProfiles = false);
+    }
+  }
+
+  Future<void> _selectVoiceProfile(String? id) async {
+    if (id == null) {
+      setState(() {
+        selectedVoiceProfileId = null;
+        audio = null;
+      });
+      return;
+    }
+    final matches = voiceProfiles.where((item) => item.id == id);
+    if (matches.isEmpty) return;
+    setState(() => isLoadingVoiceProfiles = true);
+    try {
+      final profile = matches.first;
+      final bytes = await (await _voiceProfileStore()).readSample(profile);
+      if (!mounted) return;
+      setState(() {
+        selectedVoiceProfileId = id;
+        audio = PlatformFile(
+          name: profile.originalFileName,
+          size: bytes.length,
+          bytes: bytes,
+          path: '${(await getApplicationDocumentsDirectory()).path}/voice_profiles/${profile.fileName}',
+        );
+        if (name.text.trim().isEmpty) name.text = profile.name;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تحميل عينة النموذج: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoadingVoiceProfiles = false);
+    }
+  }
+
+  Future<void> _saveVoiceProfile() async {
+    if (!clone || audio?.bytes == null || audio!.bytes!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اختار عينة صوت أولاً لحفظها كنموذج.')),
+      );
+      return;
+    }
+    if (!consent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أكد موافقة صاحب الصوت قبل حفظ العينة.')),
+      );
+      return;
+    }
+    if (name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اكتب اسمًا لنموذج الصوت أولاً.')),
+      );
+      return;
+    }
+    try {
+      final profile = await (await _voiceProfileStore()).save(
+        name: name.text.trim(),
+        bytes: audio!.bytes!,
+        originalFileName: audio!.name,
+      );
+      if (!mounted) return;
+      setState(() {
+        voiceProfiles = [profile, ...voiceProfiles];
+        selectedVoiceProfileId = profile.id;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اتحفظ نموذج الصوت على الجهاز، وتقدر تستخدمه لاحقًا من غير اختيار العينة مرة تانية.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ نموذج الصوت: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteVoiceProfile() async {
+    final id = selectedVoiceProfileId;
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف نموذج الصوت'),
+        content: const Text('هيتم حذف العينة المحفوظة من مساحة التطبيق الخاصة بهذا الجهاز.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await (await _voiceProfileStore()).delete(id);
+      if (!mounted) return;
+      setState(() {
+        voiceProfiles.removeWhere((item) => item.id == id);
+        selectedVoiceProfileId = null;
+        audio = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف نموذج الصوت والعينة من الجهاز.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حذف نموذج الصوت: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> pickAudio() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.custom, withData: true, allowedExtensions: ['wav','mp3','m4a','aac','ogg','flac']);
     if (result != null && result.files.isNotEmpty && mounted) {
@@ -1129,7 +1279,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حجم الملف الصوتي لازم يكون 30 ميجابايت أو أقل.')));
         return;
       }
-      setState(() => audio = selected);
+      setState(() { audio = selected; selectedVoiceProfileId = null; });
     }
   }
   Future<void> prepare() async {
@@ -1346,6 +1496,34 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
         TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم نموذج الصوت', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         _audioTile(),
+        if (voiceProfiles.isNotEmpty || isLoadingVoiceProfiles) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: DropdownButtonFormField<String>(
+              initialValue: selectedVoiceProfileId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'استخدام نموذج صوت محفوظ على الجهاز',
+                border: OutlineInputBorder(),
+              ),
+              items: voiceProfiles.map((profile) => DropdownMenuItem<String>(
+                value: profile.id,
+                child: Text(profile.name, overflow: TextOverflow.ellipsis),
+              )).toList(),
+              onChanged: isLoadingVoiceProfiles ? null : _selectVoiceProfile,
+            )),
+            IconButton(
+              tooltip: 'حذف النموذج المحدد',
+              onPressed: selectedVoiceProfileId == null || isLoadingVoiceProfiles ? null : _deleteVoiceProfile,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ]),
+        ],
+        OutlinedButton.icon(
+          onPressed: isProcessing ? null : _saveVoiceProfile,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          label: const Text('حفظ العينة كنموذج صوت على الجهاز'),
+        ),
         CheckboxListTile(value: consent, onChanged: (v) => setState(() => consent = v ?? false), title: const Text('أؤكد أن لدي موافقة صاحب الصوت أو أن الصوت صوتي.'), subtitle: const Text('لا تستخدم تسجيلات أشخاص دون إذنهم.'), controlAffinity: ListTileControlAffinity.leading),
         DropdownButtonFormField<String>(
           initialValue: cloneLanguage,

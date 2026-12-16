@@ -84,3 +84,11 @@
 - Updated `.github/workflows/robot-3-voice-tests.yml` to run focused and full backend tests, then Flutter profile tests and static analysis for the voice implementation.
 - Validation status: source and tests are committed, but GitHub Actions has not yet returned a run for the relevant commits. Flutter tests/analyzer and backend tests therefore remain unverified; no real Chatterbox worker or inference is online/confirmed.
 - Next: inspect CI results and fix any compile/test failures; then verify voice profile UI on Android and test an actual Chatterbox generation with a live worker. Keep work on `feature/shorts-studio-research`; do not merge to `main`.
+
+
+## Voice Profile save regression fix — 2026-12-16
+- Inspected the failed Android/Flutter validation run #181 (run ID 49701343290), job `android-build`. `flutter analyze` passed with no issues, and the app smoke tests passed, but two Voice Profile tests failed because `VoiceProfileStore.load()` returns an immutable empty list and `save()` attempted to insert into it.
+- Fixed `lib/voice_profile_store.dart` by copying loaded profiles into a mutable `List<VoiceProfile>.of(...)` before inserting the new profile.
+- Fix commit: `62a6d11991df27f1903c2c3826ba59ccd1603041` on `feature/shorts-studio-research`.
+- Validation after fix is pending; do not mark Voice Profile tests as passing until a new CI run confirms it. The earlier full Flutter run had 8 passing tests and 2 failing Voice Profile save/delete setup tests; delete itself was not the cause, because both failures occurred while creating the initial profile.
+- No APK artifact or live Chatterbox inference has been verified in this step. Continue by checking the new Actions runs for this fix, then inspect audio router authentication and the Android build workflow.

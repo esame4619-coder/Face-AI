@@ -99,3 +99,11 @@
 - Corrected `backend/audio_engines.py` so any registered dynamic worker marks the engine configured, while only a healthy worker marks it online. This preserves the important distinction between deployment/configuration and current reachability.
 - Implementation fix commit: `64bc2819e75c4296050b7244af19204fad46228f` on `feature/shorts-studio-research`. CI rerun pending.
 - The Voice Profile immutable-list fix is committed as `62a6d11991df27f1903c2c3826ba59ccd1603041`; its combined Android validation workflow was still running when this checkpoint was updated. Check its final result before claiming Flutter tests or Android build passed.
+
+
+## Feature-branch APK validation enabled — 2026-12-16
+- Reviewed `.github/workflows/build-apk.yml`: its push trigger previously targeted only `main`, so release APK builds were not automatically exercised for the protected development branch.
+- Expanded the workflow push branches to include `feature/shorts-studio-research`, retaining `main` and the existing manual-dispatch option. No main-branch changes or merges were made.
+- Workflow change commit: `db9b9b75830e68582159efffe92fb3b77a02ebb4`.
+- This should trigger an isolated release APK build for the development branch; wait for the GitHub Actions run and uploaded artifact before claiming a build succeeded or providing an APK.
+- Latest Robot 3 voice-test rerun after the audio status correction was still in progress at checkpoint time; inspect run #9 (ID 49701952113) for final focused tests, full backend suite, Flutter profile tests, and analyzer results.

@@ -259,17 +259,24 @@ async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
                     if not reserved:
                         errors.append(f"{worker['name']}: daily quota reached")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/api/faceswap",
-                        files={
-                            "source": ("source.png", source, "image/png"),
-                            "target": ("target.png", target, "image/png"),
-                        },
-                        headers=headers,
-                    )
-                    if response.is_success and response.content:
-                        return response.content, worker["name"]
-                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/api/faceswap",
+                            files={
+                                "source": ("source.png", source, "image/png"),
+                                "target": ("target.png", target, "image/png"),
+                            },
+                            headers=headers,
+                        )
+                        if response.is_success and response.content:
+                            completed = True
+                            return response.content, worker["name"]
+                        errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             detail = "; ".join(errors[-3:]) or "All configured workers reached their daily quota"
@@ -303,15 +310,22 @@ async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
                     if not reserved:
                         errors.append(f"{worker['name']}: daily quota reached")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/api/enhance",
-                        files={"image": ("image.png", image, "image/png")},
-                        headers=headers,
-                    )
-                    if response.is_success and response.content:
-                        engine = response.headers.get("X-Enhancement-Engine", "unknown")
-                        return response.content, worker["name"], engine
-                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/api/enhance",
+                            files={"image": ("image.png", image, "image/png")},
+                            headers=headers,
+                        )
+                        if response.is_success and response.content:
+                            engine = response.headers.get("X-Enhancement-Engine", "unknown")
+                            completed = True
+                            return response.content, worker["name"], engine
+                        errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could enhance this image. " + "; ".join(errors[-3:]))
@@ -350,21 +364,28 @@ async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_
                     if not reserved:
                         errors.append(f"{worker['name']}: daily quota reached")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/api/faceswap-video",
-                        files={
-                            "source": ("source.png", source, "image/png"),
-                            "target_video": ("target.mp4", target_video, "video/mp4"),
-                        },
-                        data={
-                            "reference_frame_number": str(max(0, reference_frame_number)),
-                            "reference_face_position": str(max(0, reference_face_position)),
-                        },
-                        headers=headers,
-                    )
-                    if response.is_success and response.content:
-                        return response.content, worker["name"]
-                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/api/faceswap-video",
+                            files={
+                                "source": ("source.png", source, "image/png"),
+                                "target_video": ("target.mp4", target_video, "video/mp4"),
+                            },
+                            data={
+                                "reference_frame_number": str(max(0, reference_frame_number)),
+                                "reference_face_position": str(max(0, reference_face_position)),
+                            },
+                            headers=headers,
+                        )
+                        if response.is_success and response.content:
+                            completed = True
+                            return response.content, worker["name"]
+                        errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could process this video. " + "; ".join(errors[-3:]))

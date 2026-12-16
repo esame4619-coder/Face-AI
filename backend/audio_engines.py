@@ -121,10 +121,13 @@ async def audio_engines_status():
         state["dynamic_workers_available"] = bool(workers)
         state["dynamic_workers_online"] = healthy
         state["dynamic_workers_registered"] = len(workers)
-        if healthy:
+        if workers:
+            # A registered worker means the engine is configured, even when its
+            # live health probe currently fails. Keep configured and online distinct.
             state["configured"] = True
-            state["online"] = True
             state["engine"] = state.get("engine") or engine
+        if healthy:
+            state["online"] = True
     return {"voice_clone": voice, "music_generation": music}
 
 

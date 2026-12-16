@@ -8,6 +8,10 @@ on:
       - "backend/worker_pool.py"
       - "backend/worker_registry.py"
       - "backend/tests/**"
+      - "lib/main.dart"
+      - "lib/voice_profile_store.dart"
+      - "test/voice_profile_store_test.dart"
+      - "pubspec.yaml"
       - ".github/workflows/robot-3-voice-tests.yml"
   workflow_dispatch:
 
@@ -21,7 +25,7 @@ concurrency:
 jobs:
   voice-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,3 +48,13 @@ jobs:
         env:
           PYTHONPATH: backend
         run: pytest -q backend/tests
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Get Flutter dependencies
+        run: flutter pub get
+      - name: Test reusable voice profile storage
+        run: flutter test test/voice_profile_store_test.dart
+      - name: Analyze voice profile implementation
+        run: flutter analyze lib/main.dart lib/voice_profile_store.dart

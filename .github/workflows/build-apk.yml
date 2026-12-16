@@ -2,7 +2,7 @@ name: Build Face AI APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/shorts-studio-research]
     paths:
       - "lib/**"
       - "android/**"

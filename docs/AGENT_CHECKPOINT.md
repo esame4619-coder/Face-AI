@@ -142,3 +142,10 @@
 - Source and test files were fetched back from the feature branch and verified to contain the changes.
 - Validation is pending: no workflow run was returned for the connector-created commits. Do not claim these new tests passed until CI is triggered and succeeds.
 - Preserve feature branch isolation; do not merge to `main`.
+
+## Worker-pool quota integrity — expanded — 2026-12-16
+- Extended failure refunds beyond voice and music to the remaining quota-consuming dispatchers: image Face Swap, video Face Swap, and image enhancement.
+- A reservation is now refunded on HTTP failure, empty response, or raised request/processing exception; only a successful non-empty output is charged. Existing worker ordering, capability routing, rotation, and failover remain unchanged.
+- Updated regression coverage: image failover now expects the failed worker to be refunded; dynamic image failover expectation corrected; added explicit failed enhancement and video Face Swap refund tests. Music tests cover failed submit, failed task and unsafe download URL refunds; success tests continue to assert a single charge.
+- Implementation commit: `38b936de96b73bf191ffc7beef6893311ed2c388`; regression test commit: `5974b016f7411a3e323c5960e0dbbe82c39c1874`.
+- These commits and files are present on `feature/shorts-studio-research`. CI has not been triggered by connector-created commits; all new/updated tests remain pending execution. Do not mark as passing without a GitHub Actions result.

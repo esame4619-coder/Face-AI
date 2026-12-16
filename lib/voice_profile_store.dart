@@ -131,7 +131,7 @@ class VoiceProfileStore {
   Future<Uint8List> readSample(VoiceProfile profile) async {
     if (profile.fileName.isEmpty ||
         profile.fileName.contains('/') ||
-        profile.fileName.contains(r'\\')) {
+        profile.fileName.contains(String.fromCharCode(92))) {
       throw const FormatException('مسار عينة الصوت غير صالح.');
     }
     final file = File('${_directory.path}${Platform.pathSeparator}${profile.fileName}');

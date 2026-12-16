@@ -134,3 +134,11 @@
 - Launch the full six-robot matrix from the feature branch (not a Robot-3-only run). The matrix is intentionally serialized because the robots share a free-tier Gemini credential and parallel runs previously exhausted quota.
 - Each specialist must resume only its own persistent lane, implement and test a bounded improvement, and save its own checkpoint. No merge to main and no paid services.
 - Manager follow-up: inspect all six job outcomes, lane commits, and CI results; only report verified work and blockers.
+
+## Music worker quota accounting — 2026-12-16
+- Manager implemented a quota-accounting correction in `backend/worker_pool.py`: ACE-Step music generation now refunds the reserved daily job when submit, polling, task completion, download, URL validation, or audio validation fails. A successfully downloaded valid audio result remains charged.
+- Added regression coverage in `backend/tests/test_audio_worker_dispatch.py` for unsafe download URL refund and explicit failed-task refund; updated failover expectations so the failed first worker is not charged and the successful worker is charged once.
+- Implementation commit: `2b758ab23ba5c462c938123a813ca884108fad89`; test commit: `4d52a685ca7b9619e8b62d3c85a6034b0d5542f2`.
+- Source and test files were fetched back from the feature branch and verified to contain the changes.
+- Validation is pending: no workflow run was returned for the connector-created commits. Do not claim these new tests passed until CI is triggered and succeeds.
+- Preserve feature branch isolation; do not merge to `main`.

@@ -121,3 +121,10 @@
 - The follow-up Robot 3 test run for the latest compatibility fixes is queued as run #11, ID 49702099342; the general backend API suite is queued as run #241, ID 49702099579. The earlier run #10 was cancelled by a subsequent push before completion.
 - Release APK workflow run #162, ID 49702016234, has completed Android scaffold creation and is currently installing Flutter dependencies. Analyze, widget tests, release APK build, and artifact upload have not yet run at last inspection.
 - Do not claim final test success or APK availability until these runs complete and an APK artifact is listed.
+
+
+## Robot 3 autonomous task dispatch — 2026-12-16
+- User explicitly requested that one of the six specialist robots be started while this chat continues. Dispatched Robot 3 (Voice Cloning) only through the existing six-robot workflow; its concurrency group isolates it from other Robot 3 writers.
+- Trigger commit message includes `[robot-3-only]`; workflow path trigger is `docs/AGENT_CHECKPOINT.md`. Robot 3 must continue from the current checkpoint and its own branch, make a bounded source improvement, run focused tests, and update `docs/robot-checkpoints/robot-3.md`.
+- Do not merge its branch automatically. Inspect its run/job logs and resulting branch commit after completion.
+- Latest validation observed before dispatch: Robot 3 voice test workflow run #11 (ID 49702099342) succeeded; general Backend API Tests run #241 (ID 49702099579) succeeded. Release APK run #162 (ID 49702016234) remained in progress at dependency installation; artifact list was empty at that moment.

@@ -94,7 +94,7 @@ def test_dispatch_fails_over_to_next_healthy_worker(monkeypatch, tmp_path):
         "https://worker-a.example/api/faceswap",
         "https://worker-b.example/api/faceswap",
     ]
-    assert worker_pool._used_today("worker-a") == 1
+    assert worker_pool._used_today("worker-a") == 0  # failed image job is refunded
     assert worker_pool._used_today("worker-b") == 1
 
 
@@ -434,6 +434,62 @@ def test_dynamic_worker_capability_routing_and_failover(monkeypatch, tmp_path):
         "https://dynamic-a.example/api/faceswap",
         "https://dynamic-b.example/api/faceswap",
     ]
-    assert worker_pool._used_today("dynamic-image-a") == 1
+    assert worker_pool._used_today("dynamic-image-a") == 0  # failed image job is refunded
     assert worker_pool._used_today("dynamic-image-b") == 1
     assert worker_pool._used_today("dynamic-video-only") == 0
+
+
+
+def test_failed_enhancement_worker_quota_is_refunded(monkeypatch, tmp_path):
+    import asyncio
+    import pytest
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "enhance-refund.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "enhance-a", "url": "https://enhance-a.example", "daily_jobs": 2}
+    ]))
+
+    class Response:
+        status_code = 503
+        is_success = False
+        content = b""
+        headers = {}
+        def json(self): return {"status": "online"}
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs): return Response()
+        async def post(self, url, **kwargs): return Response()
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    with pytest.raises(RuntimeError, match="No worker could enhance"):
+        asyncio.run(worker_pool.dispatch_enhance(b"image"))
+    assert worker_pool._used_today("enhance-a") == 0
+
+
+def test_failed_video_faceswap_worker_quota_is_refunded(monkeypatch, tmp_path):
+    import asyncio
+    import pytest
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "video-refund.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "video-a", "url": "https://video-a.example", "daily_jobs": 2}
+    ]))
+
+    class Response:
+        status_code = 503
+        is_success = False
+        content = b""
+        def json(self): return {"status": "online"}
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs): return Response()
+        async def post(self, url, **kwargs): return Response()
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    with pytest.raises(RuntimeError, match="No worker could process this video"):
+        asyncio.run(worker_pool.dispatch_video_faceswap(b"face", b"video"))
+    assert worker_pool._used_today("video-a") == 0

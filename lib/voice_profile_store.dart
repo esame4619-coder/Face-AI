@@ -110,7 +110,7 @@ class VoiceProfileStore {
       createdAt: now,
     );
     try {
-      final profiles = await load();
+      final profiles = List<VoiceProfile>.of(await load());
       profiles.insert(0, profile);
       final temp = File('${_manifest.path}.tmp');
       await temp.writeAsString(

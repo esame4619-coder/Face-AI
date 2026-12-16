@@ -2,6 +2,8 @@ import asyncio
 from pathlib import Path
 import sys
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import worker_pool
@@ -52,7 +54,7 @@ def _setup_voice_worker(monkeypatch, tmp_path, status_code, body, media_type="au
 
 def test_failed_voice_generation_refunds_daily_quota(monkeypatch, tmp_path):
     _setup_voice_worker(monkeypatch, tmp_path, 503, b"worker error")
-    with __import__("pytest").raises(RuntimeError, match="No voice worker"):
+    with pytest.raises(RuntimeError, match="No voice worker"):
         asyncio.run(
             worker_pool.dispatch_chatterbox(b"sample", "sample.wav", "audio/wav", {"text": "hello"})
         )

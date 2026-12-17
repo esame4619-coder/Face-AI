@@ -157,3 +157,11 @@
 - Latest quota-refund source/test commits: `38b936de96b73bf191ffc7beef6893311ed2c388` and `5974b016f7411a3e323c5960e0dbbe82c39c1874`. The run for the latter completed backend and Robot 3 tests successfully; Shorts validation and autonomous-agent runs were cancelled by subsequent pushes. APK needs a fresh build after final source changes.
 - Six-robot orchestration evidence: latest observed matrix run #8 failed at Robot 3 due Gemini quota/service errors; other robot entries were skipped by the hourly selector. Do not describe all six robots as having completed work. Restart the matrix from this checkpoint and inspect each actual job; free-tier quota exhaustion remains a known blocker.
 - Next task: validate all quota-refund regressions against the latest branch head, then run the Android release workflow on the final feature-branch commit and verify the uploaded artifact. Continue the six specialist lanes one at a time, persist each lane checkpoint, and never merge to `main`.
+
+
+## Next execution order — 2026-12-17
+1. Run the six specialist lanes in their serialized matrix. Each lane must first create its own checkpoint file if absent, then inspect its current branch before editing; never overwrite another lane's files.
+2. Prioritize reproducible automated checks for the latest worker quota-refund changes: run the full backend suite and focused dispatch tests; fix regressions on this feature branch only.
+3. Verify the six tool routes and their worker capability declarations. Clearly label a tool as unavailable when no real worker is registered; do not report mocked responses as successful inference.
+4. After source and tests stabilize, trigger and verify a fresh Android release APK from this exact branch head. Retain the existing artifact as historical only.
+5. If the free Gemini credential is missing/exhausted, record the precise blocker in the lane checkpoint and continue non-AI validation; do not loop endlessly or switch to paid services.

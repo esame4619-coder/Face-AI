@@ -165,3 +165,9 @@
 3. Verify the six tool routes and their worker capability declarations. Clearly label a tool as unavailable when no real worker is registered; do not report mocked responses as successful inference.
 4. After source and tests stabilize, trigger and verify a fresh Android release APK from this exact branch head. Retain the existing artifact as historical only.
 5. If the free Gemini credential is missing/exhausted, record the precise blocker in the lane checkpoint and continue non-AI validation; do not loop endlessly or switch to paid services.
+
+
+## Six-robot execution trigger — 2026-12-17
+- User requested immediate continuation and activation of the six specialist robots.
+- Trigger the existing quota-safe serialized matrix from this checkpoint update. All six robots must resume their own persistent lanes, inspect their own checkpoints, perform bounded implementation and tests, and persist exact outcomes.
+- Manager must inspect the resulting Actions run and all six job outcomes before reporting. No merge to main, no paid services, and preserve all six original tools.

@@ -178,3 +178,9 @@
 - Robots 1, 2, 3, 4, and 6 failed before coding because the shared free Gemini key hit HTTP 429 input-token quota; their fallback gemini-2.5-flash is retired and returned HTTP 404 ModelNotFoundError.
 - Corrected .github/workflows/multi-robot-team.yml in commit 7500a1773befa5c5b85c50fff4b9c13e3fd4bdf7: removed the retired fallback and reduced prompt size. Next verify whether the current free model quota is available, then resume each remaining lane without paid services.
 - Android release workflow run #202 succeeded for branch commit 3f12e05be67d0738b770850e3d9ad362f84e27b6; artifact General-AI-APK uploaded (26,147,777 bytes; SHA-256 5c8acc73930e07bfc813b11489bdd3b586f8d3b10498e2ae9bc541e5e3784701). This APK corresponds to the source branch head before the workflow-only fix; rebuild after final source changes.
+
+
+## Six-robot execution trigger — fresh run 2026-12-17
+- User explicitly requested immediate execution and tangible results. This checkpoint-only commit triggers the existing serialized six-robot workflow on `feature/shorts-studio-research`.
+- All six lanes are eligible; max-parallel remains 1 to protect the shared free Gemini quota. Each robot must inspect its persistent lane/checkpoint, make a bounded change, run relevant tests, and push only its own lane.
+- Manager must verify the new Actions run, every robot job, lane commits, and exact tests. No claim of completion without evidence. No main-branch writes, merges, paid services, or real-inference claims without a live worker.

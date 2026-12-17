@@ -171,3 +171,10 @@
 - User requested immediate continuation and activation of the six specialist robots.
 - Trigger the existing quota-safe serialized matrix from this checkpoint update. All six robots must resume their own persistent lanes, inspect their own checkpoints, perform bounded implementation and tests, and persist exact outcomes.
 - Manager must inspect the resulting Actions run and all six job outcomes before reporting. No merge to main, no paid services, and preserve all six original tools.
+
+
+## Robot workflow recovery — 2026-12-17
+- Inspected run #67. Robot 5 completed its audit and full backend tests (109 passed, 1 skipped), but made no source changes and did not verify real ACE-Step inference because no live GPU worker was provisioned.
+- Robots 1, 2, 3, 4, and 6 failed before coding because the shared free Gemini key hit HTTP 429 input-token quota; their fallback gemini-2.5-flash is retired and returned HTTP 404 ModelNotFoundError.
+- Corrected .github/workflows/multi-robot-team.yml in commit 7500a1773befa5c5b85c50fff4b9c13e3fd4bdf7: removed the retired fallback and reduced prompt size. Next verify whether the current free model quota is available, then resume each remaining lane without paid services.
+- Android release workflow run #202 succeeded for branch commit 3f12e05be67d0738b770850e3d9ad362f84e27b6; artifact General-AI-APK uploaded (26,147,777 bytes; SHA-256 5c8acc73930e07bfc813b11489bdd3b586f8d3b10498e2ae9bc541e5e3784701). This APK corresponds to the source branch head before the workflow-only fix; rebuild after final source changes.

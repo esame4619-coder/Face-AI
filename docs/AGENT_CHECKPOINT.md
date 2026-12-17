@@ -165,3 +165,11 @@
 3. Verify the six tool routes and their worker capability declarations. Clearly label a tool as unavailable when no real worker is registered; do not report mocked responses as successful inference.
 4. After source and tests stabilize, trigger and verify a fresh Android release APK from this exact branch head. Retain the existing artifact as historical only.
 5. If the free Gemini credential is missing/exhausted, record the precise blocker in the lane checkpoint and continue non-AI validation; do not loop endlessly or switch to paid services.
+
+
+## Worker registry security-test discovery fix — 2026-12-17
+- On `agent/registry-secret-test-discovery-20261217` (base `feature/shorts-studio-research`), moved `test_registry_status_never_exposes_worker_api_keys` into `WorkerRegistryTests` before the `unittest.main()` guard. It was previously nested after the guard and therefore not discovered by normal pytest/unittest execution.
+- Updated `.github/workflows/backend-tests.yml` to run on pushes to `agent/**` and pull requests targeting `feature/shorts-studio-research`, while retaining existing push triggers.
+- Commits: `8a63db183457c7d59ccc325e899130ca6762cf01` (test); `c7caa36d052642fb58a849ea83c505d655bab196` (workflow).
+- Validation: static placement verified from fetched source. Awaiting GitHub Actions; no local pytest execution claimed.
+- Next: inspect CI result, then add a focused worker-registry test for invalid/expired heartbeat behavior or proceed to full backend validation. No real AI inference tested.

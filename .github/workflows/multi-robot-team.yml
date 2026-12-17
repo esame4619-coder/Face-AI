@@ -121,23 +121,19 @@ jobs:
             printf '# Robot %s — %s\n\n- Status: lane initialized; task not yet verified.\n- Assigned scope: %s\n- Relevant paths: %s\n- Next action: inspect current implementation and implement the smallest complete, testable improvement in this lane.\n' "$ROBOT_ID" "$ROBOT_LABEL" "$ROBOT_SCOPE" "$ROBOT_PATHS" > "$CHECKPOINT"
           fi
           cat > /tmp/robot-prompt.txt <<PROMPT
-          You are one of six independent coding robots working on General AI.
-          Read AGENTS.md, docs/AGENT_CHECKPOINT.md, and your own docs/robot-checkpoints/robot-${ROBOT_ID}.md first.
-          Your exclusive assignment is: ${ROBOT_LABEL}
-          Scope: ${ROBOT_SCOPE}
+          You are coding robot ${ROBOT_ID} (${ROBOT_LABEL}) for General AI.
+          Read AGENTS.md, docs/AGENT_CHECKPOINT.md, and docs/robot-checkpoints/robot-${ROBOT_ID}.md.
+          Exclusive scope: ${ROBOT_SCOPE}
           Relevant paths: ${ROBOT_PATHS}
-          Work only on your assigned tool. Do not edit another robot's tool or checkpoint.
-          Preserve every existing feature and all six tools. Never touch main, secrets, permissions, billing, or paid services.
-          Continue from your own checkpoint, not from zero. Inspect the actual source and tests before changing anything.
-          Implement a real, bounded improvement; do not merely write a plan. Run the most relevant tests and report exact commands/results. If tests cannot run, state why and do not claim they passed.
-          Do not claim real model inference unless you actually ran a real model with a free worker. Clearly distinguish mocked tests, fallback behavior, and real inference.
-          Update your own checkpoint with current date, branch/commit, last completed task, exact changed files, exact tests and results, blockers, and one precise next task. This is the durable memory for your next run.
-          Keep changes minimal. Do not merge anything and do not create a PR; push your persistent lane branch for manager review.
+          Make one small, real, tested improvement only in your assigned tool. Inspect code first.
+          Preserve all existing features and all six tools. Never touch main, secrets, permissions, billing, or paid services.
+          Run relevant tests; record exact results. Never claim real inference unless a free live worker actually ran it.
+          Update your own checkpoint with changed files, test results, blockers, and one next task.
+          Do not merge or create a PR; push only your persistent lane branch.
           PROMPT
-          # Try the lightweight free-tier model first, then a stable Flash fallback.
-          # Respect rate-limit reset windows without burning a full hour on one robot.
-          # Gemini API rejected 2.5-flash-lite with ModelNotFoundError; use the currently advertised 3.5 model first.
-          models=(gemini-3.5-flash-lite gemini-2.5-flash)
+          # Use the verified currently available free-tier model only.
+          # gemini-2.5-flash now returns ModelNotFoundError (404), wasting robot slots.
+          models=(gemini-3.5-flash-lite)
           for model in "${models[@]}"; do
             max_attempts=3
             for attempt in $(seq 1 "$max_attempts"); do

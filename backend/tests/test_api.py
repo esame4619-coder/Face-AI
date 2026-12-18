@@ -670,6 +670,26 @@ def test_voice_clone_requires_configured_chatterbox_worker(monkeypatch):
     assert response.status_code == 503
 
 
+def test_voice_clone_rejects_unsupported_language(monkeypatch):
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار صوت", "language": "xx", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+    assert response.status_code == 400
+    assert "لغة توليد الصوت غير مدعومة" in response.json()["detail"]
+
+
+def test_voice_clone_rejects_invalid_voice_type(monkeypatch):
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار صوت", "language": "ar", "voice_type": "alien"},
+        files={"reference_audio": ("sample.wav", b"fake-audio", "audio/wav")},
+    )
+    assert response.status_code == 400
+    assert "فئة الصوت غير مدعومة" in response.json()["detail"]
+
+
 def test_song_generation_requires_configured_ace_step_worker(monkeypatch):
     monkeypatch.delenv("ACESTEP_URL", raising=False)
     response = client.post(

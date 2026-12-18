@@ -184,3 +184,10 @@
 - User explicitly requested immediate execution and tangible results. This checkpoint-only commit triggers the existing serialized six-robot workflow on `feature/shorts-studio-research`.
 - All six lanes are eligible; max-parallel remains 1 to protect the shared free Gemini quota. Each robot must inspect its persistent lane/checkpoint, make a bounded change, run relevant tests, and push only its own lane.
 - Manager must verify the new Actions run, every robot job, lane commits, and exact tests. No claim of completion without evidence. No main-branch writes, merges, paid services, or real-inference claims without a live worker.
+
+
+## Manager restart — 2026-12-18
+- Refreshed the previously empty/stale Robot 1, 2, 3, and 6 lane refs by fast-forwarding them to the current feature-branch head `5fe396e1da362ecf8244a0b4c1b8a340e71bbbe3`; no robot commits were discarded. Robot 4 and 5 branches retain their existing isolated work and were not rewritten.
+- Audited the latest scheduled matrix run #50267560707: only Robot 4 actually executed Gemini and committed a checkpoint/test improvement; Robot 5's task steps and Robots 1, 2, 3, and 6 task steps were skipped by the hourly selector. Green job conclusions for skipped jobs are not evidence of robot execution.
+- Trigger a fresh full six-lane push run from this feature branch. Verify every specialist's task steps, commits, checkpoint, and tests. Preserve branch isolation; do not merge to main.
+- After backend and tool checks stabilize, trigger a fresh Android release build from the final feature-branch source and verify the APK artifact.

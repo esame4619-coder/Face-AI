@@ -191,3 +191,12 @@
 - Audited the latest scheduled matrix run #50267560707: only Robot 4 actually executed Gemini and committed a checkpoint/test improvement; Robot 5's task steps and Robots 1, 2, 3, and 6 task steps were skipped by the hourly selector. Green job conclusions for skipped jobs are not evidence of robot execution.
 - Trigger a fresh full six-lane push run from this feature branch. Verify every specialist's task steps, commits, checkpoint, and tests. Preserve branch isolation; do not merge to main.
 - After backend and tool checks stabilize, trigger a fresh Android release build from the final feature-branch source and verify the APK artifact.
+
+
+## Worker heartbeat security and CI coverage — 2026-12-19
+- On `agent/heartbeat-registry-ci-coverage-20261219` (branched from `feature/shorts-studio-research`), corrected `backend/tests/test_worker_registry.py`: moved the API-key non-disclosure test above the `unittest.main()` guard and inside `WorkerRegistryTests`, so discovery can execute it.
+- Added regression tests proving an invalid heartbeat token does not refresh `last_seen`, and a heartbeat for an unknown worker is rejected without creating a registration.
+- Updated `.github/workflows/backend-tests.yml` to run on `agent/**` pushes and PRs targeting `feature/shorts-studio-research`; this addresses the observed gap where PR #22 received only the Docker workflow and no backend test run.
+- Validation: source placement and workflow trigger text checked after writing. GitHub Actions must provide the actual pytest result; no local pytest execution is claimed. No live worker or AI inference tested.
+- Separate workflow issue: six-robot run #70 failed because the shared free Gemini quota was exhausted (HTTP 429) and fallback requests also saw HTTP 503. This is an external free-tier capacity blocker, not a product inference result. No paid fallback used.
+- Next: inspect the backend test run for this branch/PR; then expand worker-pool concurrency and persisted quota restart tests. No main edits or merges.

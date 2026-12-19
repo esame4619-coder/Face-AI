@@ -83,10 +83,6 @@ class WorkerRegistryTests(unittest.TestCase):
                 "capabilities": ["faceswap-image"],
             }, "test-registration-secret")
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_registry_status_never_exposes_worker_api_keys(self):
         worker_registry.register_worker({
             "name": "secret-worker",
@@ -100,3 +96,35 @@ if __name__ == "__main__":
         self.assertEqual(status["registered"], 1)
         self.assertNotIn("api_key", status["workers"][0])
         self.assertNotIn("must-not-leak-this-secret", repr(status))
+
+    def test_unauthorized_heartbeat_does_not_refresh_worker_ttl(self):
+        worker_registry.register_worker({
+            "name": "heartbeat-protected",
+            "url": "https://worker.example",
+            "daily_jobs": 7,
+            "capabilities": ["faceswap-image"],
+        }, "test-registration-secret")
+        with worker_registry._connect() as db:
+            before = db.execute(
+                "SELECT last_seen FROM worker_registry WHERE name=?",
+                ("heartbeat-protected",),
+            ).fetchone()[0]
+        with self.assertRaises(PermissionError):
+            worker_registry.heartbeat_worker("heartbeat-protected", "wrong-token")
+        with worker_registry._connect() as db:
+            after = db.execute(
+                "SELECT last_seen FROM worker_registry WHERE name=?",
+                ("heartbeat-protected",),
+            ).fetchone()[0]
+        self.assertEqual(after, before)
+
+    def test_heartbeat_rejects_unknown_worker_without_creating_registration(self):
+        with self.assertRaises(KeyError):
+            worker_registry.heartbeat_worker(
+                "not-registered", "test-registration-secret"
+            )
+        self.assertEqual(worker_registry.registry_status()["registered"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

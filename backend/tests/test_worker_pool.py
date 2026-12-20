@@ -493,3 +493,16 @@ def test_failed_video_faceswap_worker_quota_is_refunded(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="No worker could process this video"):
         asyncio.run(worker_pool.dispatch_video_faceswap(b"face", b"video"))
     assert worker_pool._used_today("video-a") == 0
+
+def test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config(monkeypatch):
+    monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "not-a-number")
+    assert worker_pool._status_probe_concurrency() == 10
+
+    monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "0")
+    assert worker_pool._status_probe_concurrency() == 1
+
+    monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "99")
+    assert worker_pool._status_probe_concurrency() == 10
+
+    monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "4")
+    assert worker_pool._status_probe_concurrency() == 4

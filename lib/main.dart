@@ -2005,14 +2005,20 @@ class _SettingsPageState extends State<SettingsPage> {
     while (value.endsWith('/')) { value = value.substring(0, value.length - 1); }
     return value;
   }
+  bool isValidBackendUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+  }
   Future<void> saveSettings() async {
     final value = normalizedUrl();
-    if (value.isNotEmpty) {
-      final uri = Uri.tryParse(value);
-      if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب عنواناً صحيحاً يبدأ بـ http:// أو https://')));
-        return;
-      }
+    if (value.isNotEmpty && !isValidBackendUrl(value)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// ومن غير بيانات دخول أو معاملات إضافية.')));
+      return;
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('backend_url', value);
@@ -2023,8 +2029,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> testConnection() async {
     final value = normalizedUrl();
     final uri = Uri.tryParse('$value/health');
-    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب عنوان خادم صحيح أولاً.')));
+    if (value.isEmpty || !isValidBackendUrl(value) || uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// أولاً.')));
       return;
     }
     setState(() => isTesting = true);

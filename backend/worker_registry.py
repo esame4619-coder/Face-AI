@@ -115,6 +115,14 @@ def register_worker(payload, token):
     item = _validate(payload)
     now = datetime.now(timezone.utc).isoformat()
     with _connect() as db:
+        try:
+            maximum = min(256, max(1, int(os.getenv("MAX_REGISTERED_WORKERS", "64"))))
+        except (TypeError, ValueError, OverflowError):
+            maximum = 64
+        existing = db.execute("SELECT 1 FROM worker_registry WHERE name=?", (item["name"],)).fetchone()
+        count = db.execute("SELECT COUNT(*) FROM worker_registry WHERE enabled=1").fetchone()[0]
+        if existing is None and count >= maximum:
+            raise ValueError("Maximum registered worker capacity reached")
         db.execute("""INSERT INTO worker_registry(name,url,api_key,capabilities,daily_jobs,last_seen,enabled)
         VALUES(?,?,?,?,?,?,1) ON CONFLICT(name) DO UPDATE SET url=excluded.url,api_key=excluded.api_key,
         capabilities=excluded.capabilities,daily_jobs=excluded.daily_jobs,last_seen=excluded.last_seen,enabled=1""",

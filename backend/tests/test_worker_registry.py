@@ -148,6 +148,16 @@ class WorkerRegistryTests(unittest.TestCase):
                 self._payload(daily_jobs=0), "test-registration-secret"
             )
 
+    def test_invalid_heartbeat_ttl_uses_safe_default(self):
+        worker_registry.register_worker(
+            self._payload(), "test-registration-secret"
+        )
+        os.environ["WORKER_HEARTBEAT_TTL_SECONDS"] = "not-an-integer"
+        status = worker_registry.registry_status()
+        self.assertEqual(status["heartbeat_ttl_seconds"], 180)
+        self.assertEqual(status["online"], 1)
+        self.assertEqual(len(worker_registry.registered_workers()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

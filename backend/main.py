@@ -57,13 +57,19 @@ async def home():
 
 @app.get("/health")
 async def health():
+    try:
+        pool_configured = has_workers()
+    except Exception:
+        # A malformed optional worker configuration must not take the basic
+        # liveness endpoint offline; detailed diagnostics remain in server logs.
+        logger.exception("Could not inspect worker pool during health check")
+        pool_configured = False
     return {
         "status": "online",
         "engine": "FaceFusion",
         "engine_available": face_swap_engine.is_available(),
-        # Include static and live dynamically registered workers; the old
-        # environment-only check hid healthy registry workers from diagnostics.
-        "worker_pool_configured": has_workers(),
+        # Include static and live dynamically registered workers.
+        "worker_pool_configured": pool_configured,
         "ai_enhance_available": ai_enhance_available(),
     }
 

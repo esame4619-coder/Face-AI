@@ -36,6 +36,15 @@ def _authorized(token):
     return bool(expected and token and secrets.compare_digest(token, expected))
 
 
+def _heartbeat_ttl_seconds():
+    """Keep a malformed deployment setting from taking worker discovery offline."""
+    try:
+        configured = int(os.getenv("WORKER_HEARTBEAT_TTL_SECONDS", "180"))
+    except (TypeError, ValueError, OverflowError):
+        configured = 180
+    return min(86400, max(30, configured))
+
+
 def _validate(payload):
     if not isinstance(payload, dict):
         raise ValueError("Worker registration payload must be an object")
@@ -133,7 +142,7 @@ def heartbeat_worker(name, token):
 
 
 def registered_workers(capability=None):
-    ttl = max(30, int(os.getenv("WORKER_HEARTBEAT_TTL_SECONDS", "180")))
+    ttl = _heartbeat_ttl_seconds()
     cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl)).isoformat()
     with _connect() as db:
         rows = db.execute(

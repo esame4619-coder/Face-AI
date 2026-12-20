@@ -372,13 +372,7 @@ class _FaceSwapStudioState extends State<FaceSwapStudio> {
     setState(() => isProcessing = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) {
-        baseUrl = baseUrl.substring(0, baseUrl.length - 1);
-      }
-      if (baseUrl.isEmpty) {
-        throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
-      }
+      final baseUrl = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/faceswap'));
       if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
@@ -590,10 +584,7 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
 
   Future<String> _baseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    var base = (prefs.getString('backend_url') ?? '').trim();
-    while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
-    if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
-    return base;
+    return resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
   }
 
   Future<Map<String, String>> _headers() async {
@@ -821,9 +812,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
     setState(() => rendering = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var base = (prefs.getString('backend_url') ?? '').trim();
-      while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
-      if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
+      final base = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final key = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
       if (key.isNotEmpty) request.headers['Authorization'] = 'Bearer $key';
@@ -1354,10 +1343,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
 
   Future<String> _backendBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-    while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
-    if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
-    return baseUrl;
+    return resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
   }
 
   Future<Map<String, String>> _apiHeaders() async {
@@ -1449,9 +1435,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     setState(() => isProcessing = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
-      if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+      final baseUrl = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final bytes = audio!.bytes;
       if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الملف الصوتي؛ أعد اختياره.');
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/change-voice'));
@@ -2092,7 +2076,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ExpansionTile(
                   leading: Icon(Icons.cloud_sync_outlined),
                   title: Text('ربط المعالجة الذكية'),
-                  subtitle: Text('اربط مدير المعالجة ومحركات الذكاء الاصطناعي بعد تشغيلها.'),
+                  subtitle: Text('اكتشاف تلقائي لبوابة المعالجة والخوادم المتاحة.'),
                   childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
                     const Text('عنوان بوابة المعالجة يُكتشف تلقائيًا من سجل General AI؛ مش محتاج تدخل رابط مدير أو تشغّل Colab.'),

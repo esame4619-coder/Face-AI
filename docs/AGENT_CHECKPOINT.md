@@ -246,3 +246,13 @@
 - Added focused tests for discovered URL normalization, legacy fallback, and the no-service error path.
 - Important deployment blocker: the discovery document currently has an empty `manager_url` and status `awaiting_free_control_plane_deployment`. No manager/control-plane host or live GPU workers are deployed. The UI no longer asks the user to paste a manager URL, but AI processing cannot become live until a free control-plane endpoint and worker capacity are actually deployed and its URL is published in the discovery document. Do not claim real inference or a ready always-on service yet.
 - Current code branch: `agent/general-ai-branding-release-20261220`; PR #26 remains open and unmerged into `feature/shorts-studio-research`. Do not merge to `main`.
+
+
+## Large worker-pool expansion — 2026-12-20
+- User clarified that the free server pool is intended to be large (>10 workers), not limited to two or three.
+- Replaced the hard-coded three-worker failover cap with `POOL_MAX_FAILOVER`, default 25 and bounded to 1–100. All dispatch paths now use this limit (image Face Swap, enhancement, video Face Swap/detection, and audio/music routes).
+- Added a regression test with 12 configured workers where the first 11 fail and worker 12 successfully completes the task; added tests for failover configuration bounds.
+- Updated deployment documentation for large pools, dynamic registration, capability-specific routing, and per-worker quotas.
+- Enabled backend API regression tests on pull requests targeting `feature/shorts-studio-research`; they previously ran only on pushes to main/development.
+- Current PR head: `6603bdf5df80fb54c364d01095f847868817ea41` (PR #26). CI runs for Backend API Tests, Manager Docker Build Check, Deployment Config Check, and Android APK have been queued/in progress at checkpoint time.
+- Existing dynamic registration supports adding more than ten workers, and stale workers are excluded after heartbeat TTL. This code change expands failover; it does not provision free GPU instances or make temporary Colab sessions persistent.

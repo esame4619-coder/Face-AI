@@ -16,7 +16,13 @@ from urllib.parse import urlparse, urljoin
 import httpx
 from rotation_policy import scheduled_workers, next_rotation_transition
 
-_MAX_FAILOVER = 3
+def _max_failover() -> int:
+    """Allow a broad pool to fail over across many workers without an unbounded loop."""
+    try:
+        configured = int(os.getenv("POOL_MAX_FAILOVER", "25"))
+    except (TypeError, ValueError, OverflowError):
+        configured = 25
+    return min(100, max(1, configured))
 _REQUEST_TIMEOUT = 900.0
 _selection_lock = asyncio.Lock()
 _dispatch_slots = asyncio.Semaphore(4)
@@ -253,7 +259,7 @@ async def dispatch_faceswap(source: bytes, target: bytes) -> tuple[bytes, str]:
             attempted = 0
             errors = []
             for worker in ordered:
-                if attempted >= min(_MAX_FAILOVER, len(ordered)):
+                if attempted >= min(_max_failover(), len(ordered)):
                     break
                 attempted += 1
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
@@ -308,7 +314,7 @@ async def dispatch_enhance(image: bytes) -> tuple[bytes, str, str]:
                 _cursor = (_cursor + 1) % len(active)
             ordered = active[start:] + active[:start]
             errors = []
-            for worker in ordered[:_MAX_FAILOVER]:
+            for worker in ordered[:_max_failover()]:
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:
                     health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)

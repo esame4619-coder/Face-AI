@@ -97,7 +97,7 @@ jobs:
                   r'\s+android:(?:label|icon)="[^"]*"',
                   '',
                   match.group(1),
-              ) + ' android:label="استوديو الذكاء الاصطناعي" android:icon="@drawable/ic_launcher">',
+              ) + ' android:label="General AI" android:icon="@drawable/ic_launcher">',
               content,
               count=1,
           )
@@ -159,5 +159,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Face-AI-APK
+          name: General-AI-APK
           path: build/app/outputs/flutter-apk/app-release.apk

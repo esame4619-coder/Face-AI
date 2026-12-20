@@ -74,6 +74,49 @@ async def health():
     }
 
 
+@app.get("/api/capabilities")
+async def api_capabilities(_auth: None = Depends(verify_api_key)):
+    """Expose real manager and worker readiness without leaking worker URLs or keys."""
+    try:
+        registry = registry_status()
+        online_workers = [worker for worker in registry["workers"] if worker["online"]]
+        counts = {
+            capability: sum(capability in worker["capabilities"] for worker in online_workers)
+            for capability in (
+                "faceswap-image", "faceswap-video", "video-detect",
+                "enhance", "voice", "songs", "shorts",
+            )
+        }
+        try:
+            capacity = min(256, max(1, int(os.getenv("MAX_REGISTERED_WORKERS", "64"))))
+        except (TypeError, ValueError, OverflowError):
+            capacity = 64
+        return {
+            "manager": "online",
+            "registered_workers": registry["registered"],
+            "online_workers": registry["online"],
+            "worker_capacity": capacity,
+            "workers_by_capability": counts,
+            "local_engines": {
+                "facefusion": face_swap_engine.is_available(),
+                "enhance": ai_enhance_available(),
+                "ffmpeg": True,
+            },
+            "tools": {
+                "faceswap_image": bool(counts["faceswap-image"] or face_swap_engine.is_available()),
+                "faceswap_video": bool(counts["faceswap-video"] or face_swap_engine.is_available()),
+                "voice_clone": counts["voice"] > 0,
+                "voice_effects": True,
+                "music_generation": counts["songs"] > 0,
+                "image_enhance": bool(counts["enhance"] or ai_enhance_available()),
+                "shorts_render": True,
+            },
+        }
+    except Exception:
+        logger.exception("Could not build manager capability report")
+        raise HTTPException(503, "Could not read manager capabilities") from None
+
+
 @app.get("/pool/status")
 async def worker_pool_status(_auth: None = Depends(verify_api_key)):
     try:

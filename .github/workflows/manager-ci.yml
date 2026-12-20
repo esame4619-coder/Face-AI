@@ -86,3 +86,4 @@ jobs:
       - name: Stop manager container
         if: always()
         run: docker rm -f general-ai-manager-ci || true
+

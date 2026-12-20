@@ -401,12 +401,12 @@ async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_
 
  
 async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, Any], str]:
-    """Ask an active worker to detect selectable faces in a video."""
+    """Ask an active worker to detect selectable faces, respecting daily quota and failover."""
     global _cursor
     workers = _workers("video-detect")
     if not workers:
         raise RuntimeError("No remote workers are configured")
-    active, warming, sleeping, invalid = scheduled_workers(workers)
+    active, _, _, _ = scheduled_workers(workers)
     if not active:
         raise RuntimeError("No workers are inside an active rotation window")
     async with _dispatch_slots:
@@ -423,14 +423,31 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                     if not health.is_success or health.json().get("status") != "online":
                         errors.append(f"{worker['name']}: unhealthy")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/api/video-faces",
-                        files={"target_video": ("target.mp4", target_video, "video/mp4")},
-                        headers=headers,
+                    reserved = await asyncio.to_thread(
+                        _try_reserve_job, worker["name"], worker["daily_jobs"]
                     )
-                    if response.is_success:
-                        return response.json(), worker["name"]
-                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    if not reserved:
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/api/video-faces",
+                            files={"target_video": ("target.mp4", target_video, "video/mp4")},
+                            headers=headers,
+                        )
+                        if response.is_success:
+                            payload = response.json()
+                            if isinstance(payload, dict):
+                                completed = True
+                                return payload, worker["name"]
+                        errors.append(f"{worker['name']}: HTTP {response.status_code} or invalid response")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(
+                                _release_reserved_job, worker["name"], reservation_day
+                            )
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could detect faces. " + "; ".join(errors[-3:]))

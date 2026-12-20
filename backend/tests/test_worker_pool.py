@@ -506,3 +506,52 @@ def test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config(monkey
 
     monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "4")
     assert worker_pool._status_probe_concurrency() == 4
+
+
+
+def test_dispatch_fails_over_beyond_first_three_workers(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "large-pool.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": f"worker-{i}", "url": f"https://worker-{i}.example", "daily_jobs": 3}
+        for i in range(1, 6)
+    ]))
+    worker_pool._cursor = 0
+    attempted = []
+
+    class FakeResponse:
+        def __init__(self, status_code, content=b"", payload=None):
+            self.status_code = status_code
+            self.content = content
+            self.is_success = 200 <= status_code < 300
+            self._payload = payload or {}
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            return FakeResponse(200, payload={"status": "online"})
+
+        async def post(self, url, **kwargs):
+            attempted.append(url)
+            if "worker-5" in url:
+                return FakeResponse(200, content=b"processed-by-fifth")
+            return FakeResponse(503)
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: FakeClient())
+
+    result, worker_name = asyncio.run(worker_pool.dispatch_faceswap(b"source", b"target"))
+
+    assert result == b"processed-by-fifth"
+    assert worker_name == "worker-5"
+    assert len(attempted) == 5
+    assert all(worker_pool._used_today(f"worker-{i}") == 0 for i in range(1, 5))
+    assert worker_pool._used_today("worker-5") == 1

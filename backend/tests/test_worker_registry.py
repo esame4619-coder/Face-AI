@@ -108,7 +108,7 @@ class WorkerRegistryTests(unittest.TestCase):
                     )
         with self.assertRaises(ValueError):
             worker_registry.register_worker(
-                self._payload(api_key="worker-key\\r\\nInjected: yes"),
+                self._payload(api_key="worker-key\r\nInjected: yes"),
                 "test-registration-secret",
             )
 

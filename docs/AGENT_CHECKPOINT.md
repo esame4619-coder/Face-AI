@@ -243,3 +243,6 @@
 - CI diagnosis for run #263 (commit `3123c80fa3494488c91f459eddbd882588298a99`): `127 passed, 1 failed, 1 warning, 16 subtests passed`. The failure was valid: `dispatch_video_face_detection` constructed `httpx.AsyncClient` before checking whether the active-worker list was empty.
 - Fixed `backend/worker_pool.py` by moving the empty-active-window guard before acquiring dispatch slots/opening the HTTP client. Existing regression test now asserts the intended no-network behavior.
 - Fix commit: `5fb5a2f7c4504e6998345aa50a30263e140885c9`. Push should trigger the existing backend workflow; verify its result before claiming success. No live inference tested.
+
+- Corrected the branch source after inspecting CI run #266 logs: the previous guard move had not reached the branch tip used by the run. The active-window check is now placed before both the dispatch semaphore and HTTP client creation in `backend/worker_pool.py`.
+- Corrective commit: `3878797c928c5647637bcad8c1d166a24ed2468e`. The prior run #266 result is **failure** (127 passed, 1 failed, 1 warning, 16 subtests passed); do not count it as validation of this correction. Await the new push-triggered Backend API Tests run.

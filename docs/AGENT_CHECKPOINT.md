@@ -227,3 +227,11 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## Video face-detection unavailable-worker tests — 2026-12-20
+- On `agent/video-detection-no-worker-guards-20261220`, added two focused regression tests in `backend/tests/test_worker_pool.py`: no configured video-detection worker fails with the documented error, and a pool containing only a sleeping/out-of-window worker fails before creating an HTTP client or making a request.
+- Commit: `55e7365d617015d4bd40dfd9d2d1a33aef01feba`.
+- Validation: test source was added against the current `feature/shorts-studio-research` implementation and statically reviewed. No pytest command was executed in this connector session; CI result is pending. No live worker or AI inference tested.
+- Related PR #24 currently has successful Manager Docker Build Check #205 and Deployment Config Check #80, but no Backend API Tests run is associated with its pull_request event. Those checks do not execute the new Python tests.
+- Next: enable/verify backend pytest CI on agent PRs, then add concurrency and quota-exhaustion coverage for the video-detection path after the quota implementation is present. No merge; `main` and PR #1 untouched.

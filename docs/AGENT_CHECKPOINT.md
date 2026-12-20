@@ -239,3 +239,7 @@
 - Follow-up on this branch: updated `.github/workflows/backend-tests.yml` so pushes to `agent/**` and pull requests targeting `feature/shorts-studio-research` run the backend suite. This corrects the observed CI gap on the base branch, whose workflow only watched pushes to main/feature plus manual dispatch.
 - Workflow change commit: `3123c80fa3494488c91f459eddbd882588298a99`. PR #25 now contains both the two no-worker tests and the CI trigger change.
 - Current PR #25 head after the CI change: `3123c80fa3494488c91f459eddbd882588298a99`; verify the push-triggered Backend API Tests run before reporting test results.
+
+- CI diagnosis for run #263 (commit `3123c80fa3494488c91f459eddbd882588298a99`): `127 passed, 1 failed, 1 warning, 16 subtests passed`. The failure was valid: `dispatch_video_face_detection` constructed `httpx.AsyncClient` before checking whether the active-worker list was empty.
+- Fixed `backend/worker_pool.py` by moving the empty-active-window guard before acquiring dispatch slots/opening the HTTP client. Existing regression test now asserts the intended no-network behavior.
+- Fix commit: `5fb5a2f7c4504e6998345aa50a30263e140885c9`. Push should trigger the existing backend workflow; verify its result before claiming success. No live inference tested.

@@ -1,0 +1,32 @@
+import json
+from pathlib import Path
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _notebook_source(relative_path):
+    notebook = json.loads((REPOSITORY_ROOT / relative_path).read_text(encoding="utf-8"))
+    return "\\n".join(
+        line
+        for cell in notebook.get("cells", [])
+        for line in cell.get("source", [])
+    )
+
+
+def test_chatterbox_arabic_notebook_pins_compatible_cuda_torch_stack():
+    source = _notebook_source("deploy/Chatterbox-Arabic-Colab-Worker.ipynb")
+    assert "torch=={TORCH_VERSION}+{CUDA_TAG}" in source
+    assert "torchvision=={TORCHVISION_VERSION}+{CUDA_TAG}" in source
+    assert "TORCH_VERSION = '2.7.1'" in source
+    assert "TORCHVISION_VERSION = '0.22.1'" in source
+    assert "torchaudio=={TORCH_VERSION}+{CUDA_TAG}" in source
+    assert "actual != expected" in source
+
+
+def test_chatterbox_dynamic_worker_notebook_pins_compatible_cuda_torch_stack():
+    source = _notebook_source("deploy/Chatterbox-Voice-Worker-Colab.ipynb")
+    assert "torch=={TORCH}+{CUDA}" in source
+    assert "torchvision=={TORCHVISION}+{CUDA}" in source
+    assert "torchaudio=={TORCH}+{CUDA}" in source
+    assert "TORCHVISION = '0.22.1'" in source

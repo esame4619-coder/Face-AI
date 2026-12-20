@@ -30,9 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
-      fail-fast: false
-      # All six lanes share one free-tier Gemini key. Serialize them to avoid
-      # synchronized 429 quota failures while keeping each robot isolated.
+      # All six lanes share one free-tier Gemini key. Stop the matrix as soon as
+      # the shared daily quota is exhausted; queued robots must not waste runner time.
+      fail-fast: true
       max-parallel: 1
       matrix:
         include:
@@ -144,12 +144,16 @@ jobs:
               if [ "$agent_status" -eq 0 ]; then
                 exit 0
               fi
-              if ! grep -Eqi '429|quota|503|temporarily unavailable|retry in|UNAVAILABLE' /tmp/gemini-robot.log; then
+              if grep -Eqi '429|quota exceeded|daily quota|free_tier_requests' /tmp/gemini-robot.log; then
+                echo "::error::Shared Gemini free-tier daily quota is exhausted. Stopping this matrix immediately; queued robots will be cancelled by fail-fast."
+                exit "$agent_status"
+              fi
+              if ! grep -Eqi '503|temporarily unavailable|UNAVAILABLE|fetch failed|ECONNRESET|ETIMEDOUT' /tmp/gemini-robot.log; then
                 exit "$agent_status"
               fi
               if [ "$attempt" -lt "$max_attempts" ]; then
-                delay=$((attempt * 90))
-                echo "Gemini model $model is rate-limited/unavailable; waiting ${delay}s before retry (attempt $((attempt + 1))/$max_attempts)."
+                delay=$((attempt * 45))
+                echo "Transient Gemini service/network error; waiting ${delay}s before retry (attempt $((attempt + 1))/$max_attempts)."
                 sleep "$delay"
               fi
             done

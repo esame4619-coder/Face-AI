@@ -166,7 +166,7 @@ def registered_workers(capability=None):
 
 
 def registry_status():
-    ttl = max(30, int(os.getenv("WORKER_HEARTBEAT_TTL_SECONDS", "180")))
+    ttl = _heartbeat_ttl_seconds()
     cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl)).isoformat()
     with _connect() as db:
         rows = db.execute(

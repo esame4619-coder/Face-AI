@@ -256,3 +256,5 @@
 - Enabled backend API regression tests on pull requests targeting `feature/shorts-studio-research`; they previously ran only on pushes to main/development.
 - Current PR head: `6603bdf5df80fb54c364d01095f847868817ea41` (PR #26). CI runs for Backend API Tests, Manager Docker Build Check, Deployment Config Check, and Android APK have been queued/in progress at checkpoint time.
 - Existing dynamic registration supports adding more than ten workers, and stale workers are excluded after heartbeat TTL. This code change expands failover; it does not provision free GPU instances or make temporary Colab sessions persistent.
+
+- Extended the optional static worker list in `deploy/AI-Studio-Manager-Colab.ipynb` from 10 to 100 entries. Dynamic self-registration remains the preferred way to add workers without maintaining a static list.

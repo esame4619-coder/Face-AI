@@ -124,8 +124,10 @@ void main() {
 
     await tester.tap(find.text('ربط المعالجة الذكية'));
     await tester.pumpAndSettle();
-    expect(find.text('رابط مدير المعالجة'), findsOneWidget);
-    expect(find.textContaining('بوابة المدير مرة واحدة'), findsOneWidget);
+    expect(find.text('رابط مدير المعالجة'), findsNothing);
+    expect(find.textContaining('يُكتشف تلقائيًا من سجل General AI'), findsOneWidget);
+    expect(find.textContaining('الإصدارات الجديدة لا تطلب إدخاله'), findsOneWidget);
+    expect(find.textContaining('مفتاح الوصول'), findsOneWidget);
   });
 
 }

@@ -227,3 +227,34 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## General AI launcher branding correction — 2026-12-20
+- Working branch: `agent/general-ai-branding-release-20261220`.
+- Updated `.github/workflows/build-apk.yml` so the Android launcher label is exactly `General AI`, matching the in-app title and the owner's explicit product naming requirement. Renamed the uploaded GitHub Actions artifact from `Face-AI-APK` to `General-AI-APK`.
+- Commit: `46f8d5564cd281d4c2118e67d420896aafb43e1e`.
+- Validation: source diff reviewed; Android build/analyze/widget tests have not yet run for this commit. Wait for GitHub Actions and artifact upload before claiming a new APK.
+- Infrastructure truth: the app's processing screens still read `backend_url` from local preferences; the backend Worker Pool auto-selects workers only after a manager URL is configured and a live manager plus registered workers exist. Dynamic registration/heartbeat is implemented, but no permanent free public manager or continuously running GPU workers are provisioned by repository code. Colab notebooks remain temporary and require sessions to be started; do not represent them as always-on or user-transparent hosting.
+- Previous backend run #274 (ID `50639334783`) was cancelled during FFmpeg package installation before dependency installation, compilation, or pytest; no test result is claimed from that run.
+- Next: validate this branding-only PR with Android Release workflow; then continue a separate bounded task to remove app-side manual worker selection while preserving secure manager configuration. Do not invent a hosted endpoint or add paid services.
+
+
+## Automatic backend discovery — 2026-12-20
+- Removed the manager URL text field and manual URL save flow from the General AI settings screen. All six processing routes (image Face Swap, video Face Swap/detection, Shorts render, image enhancement, voice cloning/song generation, and voice conversion) now resolve their base URL through `resolveBackendUrl()`.
+- Added a public, non-secret discovery document at `backend-discovery.json` on `feature/shorts-studio-research`, fetched over the GitHub raw-content CDN. The app validates the discovered HTTPS/HTTP URL before use.
+- Existing installations retain a backwards-compatible fallback to their previously saved `backend_url`; new installations do not need to enter one. The API key setting remains separate and is never published in the discovery document.
+- Added focused tests for discovered URL normalization, legacy fallback, and the no-service error path.
+- Important deployment blocker: the discovery document currently has an empty `manager_url` and status `awaiting_free_control_plane_deployment`. No manager/control-plane host or live GPU workers are deployed. The UI no longer asks the user to paste a manager URL, but AI processing cannot become live until a free control-plane endpoint and worker capacity are actually deployed and its URL is published in the discovery document. Do not claim real inference or a ready always-on service yet.
+- Current code branch: `agent/general-ai-branding-release-20261220`; PR #26 remains open and unmerged into `feature/shorts-studio-research`. Do not merge to `main`.
+
+
+## Large worker-pool expansion — 2026-12-20
+- User clarified that the free server pool is intended to be large (>10 workers), not limited to two or three.
+- Replaced the hard-coded three-worker failover cap with `POOL_MAX_FAILOVER`, default 25 and bounded to 1–100. All dispatch paths now use this limit (image Face Swap, enhancement, video Face Swap/detection, and audio/music routes).
+- Added a regression test with 12 configured workers where the first 11 fail and worker 12 successfully completes the task; added tests for failover configuration bounds.
+- Updated deployment documentation for large pools, dynamic registration, capability-specific routing, and per-worker quotas.
+- Enabled backend API regression tests on pull requests targeting `feature/shorts-studio-research`; they previously ran only on pushes to main/development.
+- Current PR head: `6603bdf5df80fb54c364d01095f847868817ea41` (PR #26). CI runs for Backend API Tests, Manager Docker Build Check, Deployment Config Check, and Android APK have been queued/in progress at checkpoint time.
+- Existing dynamic registration supports adding more than ten workers, and stale workers are excluded after heartbeat TTL. This code change expands failover; it does not provision free GPU instances or make temporary Colab sessions persistent.
+
+- Extended the optional static worker list in `deploy/AI-Studio-Manager-Colab.ipynb` from 10 to 100 entries. Dynamic self-registration remains the preferred way to add workers without maintaining a static list.

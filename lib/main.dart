@@ -372,13 +372,7 @@ class _FaceSwapStudioState extends State<FaceSwapStudio> {
     setState(() => isProcessing = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) {
-        baseUrl = baseUrl.substring(0, baseUrl.length - 1);
-      }
-      if (baseUrl.isEmpty) {
-        throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
-      }
+      final baseUrl = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/faceswap'));
       if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
@@ -590,10 +584,7 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
 
   Future<String> _baseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    var base = (prefs.getString('backend_url') ?? '').trim();
-    while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
-    if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
-    return base;
+    return resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
   }
 
   Future<Map<String, String>> _headers() async {
@@ -821,9 +812,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
     setState(() => rendering = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var base = (prefs.getString('backend_url') ?? '').trim();
-      while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
-      if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
+      final base = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final key = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
       if (key.isNotEmpty) request.headers['Authorization'] = 'Bearer $key';
@@ -962,11 +951,7 @@ class _ImageStudioState extends State<ImageStudio> {
     setState(() => isEnhancing = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) {
-        baseUrl = baseUrl.substring(0, baseUrl.length - 1);
-      }
-      if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+      final baseUrl = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/enhance'));
       if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
@@ -1358,10 +1343,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
 
   Future<String> _backendBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-    while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
-    if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
-    return baseUrl;
+    return resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
   }
 
   Future<Map<String, String>> _apiHeaders() async {
@@ -1453,9 +1435,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     setState(() => isProcessing = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
-      if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+      final baseUrl = await resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
       final bytes = audio!.bytes;
       if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الملف الصوتي؛ أعد اختياره.');
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/change-voice'));
@@ -1985,7 +1965,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final TextEditingController controller = TextEditingController();
   final TextEditingController apiKeyController = TextEditingController();
   bool isLoading = true;
   bool isTesting = false;
@@ -1997,37 +1976,24 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() { super.initState(); loadSettings(); }
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    controller.text = prefs.getString('backend_url') ?? '';
     apiKeyController.text = prefs.getString('backend_api_key') ?? '';
     if (mounted) setState(() => isLoading = false);
   }
-  String normalizedUrl() {
-    var value = controller.text.trim();
-    while (value.endsWith('/')) { value = value.substring(0, value.length - 1); }
-    return value;
+  Future<String> _resolvedManagerUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    return resolveBackendUrl(fallbackUrl: prefs.getString('backend_url'));
   }
   Future<void> saveSettings() async {
-    final value = normalizedUrl();
-    if (value.isNotEmpty && !isValidBackendUrl(value)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// ومن غير بيانات دخول أو معاملات إضافية.')));
-      return;
-    }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('backend_url', value);
     await prefs.setString('backend_api_key', apiKeyController.text.trim());
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ عنوان خادم المعالجة.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ مفتاح الوصول. عنوان الخدمة يُكتشف تلقائيًا.')));
   }
   Future<void> testConnection() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/health');
-    if (value.isEmpty || !isValidBackendUrl(value) || uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// أولاً.')));
-      return;
-    }
     setState(() => isTesting = true);
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final value = await _resolvedManagerUrl();
+      final response = await http.get(Uri.parse('$value/health')).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -2050,14 +2016,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   Future<void> refreshPoolStatus() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/pool/status');
-    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('احفظ رابط المدير أولاً.')));
-      return;
-    }
     setState(() => isLoadingPool = true);
     try {
+      final value = await _resolvedManagerUrl();
+      final uri = Uri.parse('$value/pool/status');
       final key = apiKeyController.text.trim();
       final headers = key.isEmpty ? <String, String>{} : <String, String>{'Authorization': 'Bearer $key'};
       final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 20));
@@ -2076,14 +2038,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   Future<void> refreshAudioEngineStatus() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/api/audio-engines/status');
-    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('احفظ رابط المدير أولاً.')));
-      return;
-    }
     setState(() => isLoadingAudioEngines = true);
     try {
+      final value = await _resolvedManagerUrl();
+      final uri = Uri.parse('$value/api/audio-engines/status');
       final key = apiKeyController.text.trim();
       final headers = key.isEmpty ? <String, String>{} : <String, String>{'Authorization': 'Bearer $key'};
       final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
@@ -2101,7 +2059,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   @override
-  void dispose() { controller.dispose(); apiKeyController.dispose(); super.dispose(); }
+  void dispose() { apiKeyController.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -2118,14 +2076,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 ExpansionTile(
                   leading: Icon(Icons.cloud_sync_outlined),
                   title: Text('ربط المعالجة الذكية'),
-                  subtitle: Text('اربط مدير المعالجة ومحركات الذكاء الاصطناعي بعد تشغيلها.'),
+                  subtitle: Text('اكتشاف تلقائي لبوابة المعالجة والخوادم المتاحة.'),
                   childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
-                    const Text('من هنا تربط بوابة المدير مرة واحدة، وهي تتولى توزيع المهام على عمال الصور والفيديو ومحركات الصوت.'),
+                    const Text('عنوان بوابة المعالجة يُكتشف تلقائيًا من سجل General AI؛ مش محتاج تدخل رابط مدير أو تشغّل Colab.'),
                     const SizedBox(height: 12),
-                    const Text('أدخل رابط بوابة المدير الذي يظهر في دفتر AI-Studio-Manager-Colab، ثم مفتاح المدير. لا تضع مفاتيح العمال هنا؛ تحفظ داخل إعدادات المدير فقط. عند استخدام الهاتف استخدم رابط HTTPS الفعلي وليس localhost.', style: TextStyle(color: Colors.white60)),
-                    const SizedBox(height: 12),
-                    TextField(controller: controller, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: const InputDecoration(hintText: 'http://192.168.1.5:8000', border: OutlineInputBorder(), labelText: 'رابط مدير المعالجة')),
+                    const Text('لو سبق وربطت إصدارًا قديمًا، يظل الرابط المحفوظ متاحًا كحل توافق خلفي. الإصدارات الجديدة لا تطلب إدخاله.', style: TextStyle(color: Colors.white60)),
                     const SizedBox(height: 12),
                     TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح الوصول (اختياري إذا فعّله الخادم)', border: OutlineInputBorder())),
                     const SizedBox(height: 12),

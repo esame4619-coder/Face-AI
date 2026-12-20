@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:face_ai/backend_url.dart';
 
 void main() {
@@ -24,3 +28,48 @@ void main() {
     });
   });
 }
+
+
+  group('resolveBackendUrl', () {
+    test('discovers the manager URL from the public registry', () async {
+      final document = base64Encode(utf8.encode(
+        '{"manager_url":"https://manager.example.com/"}',
+      ));
+      final client = MockClient((request) async => http.Response(
+            jsonEncode({'content': document}),
+            200,
+          ));
+
+      final resolved = await resolveBackendUrl(client: client);
+
+      expect(resolved, 'https://manager.example.com');
+    });
+
+    test('uses the saved legacy URL while registry has no deployment yet', () async {
+      final document = base64Encode(utf8.encode('{"manager_url":""}'));
+      final client = MockClient((request) async => http.Response(
+            jsonEncode({'content': document}),
+            200,
+          ));
+
+      final resolved = await resolveBackendUrl(
+        client: client,
+        fallbackUrl: 'https://legacy.example.com/',
+      );
+
+      expect(resolved, 'https://legacy.example.com');
+    });
+
+    test('fails clearly when neither discovery nor legacy fallback exists', () async {
+      final document = base64Encode(utf8.encode('{"manager_url":""}'));
+      final client = MockClient((request) async => http.Response(
+            jsonEncode({'content': document}),
+            200,
+          ));
+
+      await expectLater(
+        resolveBackendUrl(client: client),
+        throwsA(isA<Exception>()),
+      );
+    });
+  });

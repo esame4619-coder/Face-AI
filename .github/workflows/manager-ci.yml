@@ -37,7 +37,6 @@ jobs:
       - name: Run backend and manager API tests
         working-directory: backend
         env:
-          API_KEY: manager-ci-secret
           WORKER_REGISTRATION_TOKEN: manager-ci-registration-secret
           POOL_DB_PATH: /tmp/general-ai-manager-ci.sqlite3
         run: pytest -q

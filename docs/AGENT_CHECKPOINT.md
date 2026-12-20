@@ -227,3 +227,13 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## General AI launcher branding correction — 2026-12-20
+- Working branch: `agent/general-ai-branding-release-20261220`.
+- Updated `.github/workflows/build-apk.yml` so the Android launcher label is exactly `General AI`, matching the in-app title and the owner's explicit product naming requirement. Renamed the uploaded GitHub Actions artifact from `Face-AI-APK` to `General-AI-APK`.
+- Commit: `46f8d5564cd281d4c2118e67d420896aafb43e1e`.
+- Validation: source diff reviewed; Android build/analyze/widget tests have not yet run for this commit. Wait for GitHub Actions and artifact upload before claiming a new APK.
+- Infrastructure truth: the app's processing screens still read `backend_url` from local preferences; the backend Worker Pool auto-selects workers only after a manager URL is configured and a live manager plus registered workers exist. Dynamic registration/heartbeat is implemented, but no permanent free public manager or continuously running GPU workers are provisioned by repository code. Colab notebooks remain temporary and require sessions to be started; do not represent them as always-on or user-transparent hosting.
+- Previous backend run #274 (ID `50639334783`) was cancelled during FFmpeg package installation before dependency installation, compilation, or pytest; no test result is claimed from that run.
+- Next: validate this branding-only PR with Android Release workflow; then continue a separate bounded task to remove app-side manual worker selection while preserving secure manager configuration. Do not invent a hosted endpoint or add paid services.

@@ -91,6 +91,15 @@ def has_workers(capability: str | None = None) -> bool:
     return bool(_workers(capability))
 
 
+def _status_probe_concurrency() -> int:
+    """Bound health probes and tolerate malformed deployment configuration."""
+    try:
+        configured = int(os.getenv("POOL_STATUS_CONCURRENCY", "10"))
+    except (TypeError, ValueError, OverflowError):
+        configured = 10
+    return min(10, max(1, configured))
+
+
 def _db_path() -> str:
     path = Path(os.getenv("POOL_DB_PATH", "/data/worker_pool.sqlite3"))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -163,7 +172,7 @@ async def pool_status() -> dict[str, Any]:
     states.update({w["name"]: "warming" for w in warming})
     states.update({w["name"]: "sleeping" for w in sleeping})
     states.update({name: "invalid" for name in invalid})
-    probe_limit = asyncio.Semaphore(max(1, min(10, int(os.getenv("POOL_STATUS_CONCURRENCY", "10")))))
+    probe_limit = asyncio.Semaphore(_status_probe_concurrency())
 
     async def inspect_worker(client: httpx.AsyncClient, worker: dict[str, Any]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}

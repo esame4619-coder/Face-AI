@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 /// Public, read-only discovery document. It contains no secrets; it only points
 /// the app at the currently deployed General AI control plane.
 const String backendDiscoveryUrl =
-    'https://raw.githubusercontent.com/esame4619-coder/Face-AI/agent/general-ai-branding-release-20261220/backend-discovery.json';
+    'https://raw.githubusercontent.com/esame4619-coder/Face-AI/feature/shorts-studio-research/backend-discovery.json';
 
 /// Validation for a backend base URL.
 bool isValidBackendUrl(String value) {

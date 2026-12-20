@@ -506,3 +506,41 @@ def test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config(monkey
 
     monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "4")
     assert worker_pool._status_probe_concurrency() == 4
+
+
+
+def test_video_face_detection_fails_clearly_when_no_worker_is_configured(monkeypatch):
+    import asyncio
+    import pytest
+
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: [])
+    with pytest.raises(RuntimeError, match="No remote workers are configured"):
+        asyncio.run(worker_pool.dispatch_video_face_detection(b"video-bytes"))
+
+
+def test_video_face_detection_fails_clearly_when_no_worker_is_in_active_window(monkeypatch):
+    import asyncio
+    import pytest
+
+    worker = {
+        "name": "sleeping-video-worker",
+        "url": "https://sleeping-worker.example",
+        "api_key": "",
+        "daily_jobs": 2,
+        "capabilities": ["video-detect"],
+    }
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: [worker])
+    monkeypatch.setattr(
+        worker_pool,
+        "scheduled_workers",
+        lambda _workers: ([], [], [worker], []),
+    )
+
+    class UnexpectedClient:
+        def __init__(self, **_kwargs):
+            raise AssertionError("HTTP client must not be created when no worker is active")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", UnexpectedClient)
+    with pytest.raises(RuntimeError, match="No workers are inside an active rotation window"):
+        asyncio.run(worker_pool.dispatch_video_face_detection(b"video-bytes"))

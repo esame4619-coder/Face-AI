@@ -200,3 +200,10 @@
 - Validation: first Robot 3 run #16 confirmed focused voice/audio tests passed (4 passed), then exposed one test-fixture escaping error in the full suite (118 passed, 1 failed, 1 skipped); the fixture was corrected in commit `4129e8a`. Subsequent CI for the corrected test and TTL changes is pending; do not mark the full suite green until the latest run completes.
 - Known limitation: worker URL validation blocks localhost and non-global IP literals, but hostname DNS resolution is not pinned at registration time; retain network-level egress controls for deployments accepting worker registrations.
 - Next: inspect the latest Backend API Tests and Robot 3 Voice Tests for the current branch head; repair any failure and rerun. Then verify Android release build and inspect all six robot jobs. No paid services, no main-branch writes, no merges.
+
+## Worker-pool status resilience — 2026-12-20
+- Added `_status_probe_concurrency()` in `backend/worker_pool.py`: malformed `POOL_STATUS_CONCURRENCY` now falls back to 10; configured values are clamped to 1–10, preventing a bad environment value from making the pool status endpoint fail.
+- Added `test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config` to `backend/tests/test_worker_pool.py` for malformed, zero, excessive, and valid values.
+- Commits: `c56343f2f167b949b5de365e4f5fb90389d768b5` (implementation), `170a958ed03a7b4fbe71ebb59a6ee0d3da3e4e42` (regression test).
+- Validation for the latest source/test commits is pending in GitHub Actions. The previous full-suite run exposed only the test-fixture escaping issue already corrected in `4129e8a`; latest run must confirm all registry and pool tests pass.
+- Resume from current branch head and inspect Backend API Tests, Robot 3 Voice Tests, Shorts validation, Android release build, and all six specialist job outcomes. Do not merge or touch `main`.

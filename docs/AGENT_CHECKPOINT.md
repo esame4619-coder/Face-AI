@@ -246,3 +246,12 @@
 
 - Corrected the branch source after inspecting CI run #266 logs: the previous guard move had not reached the branch tip used by the run. The active-window check is now placed before both the dispatch semaphore and HTTP client creation in `backend/worker_pool.py`.
 - Corrective commit: `3878797c928c5647637bcad8c1d166a24ed2468e`. The prior run #266 result is **failure** (127 passed, 1 failed, 1 warning, 16 subtests passed); do not count it as validation of this correction. Await the new push-triggered Backend API Tests run.
+
+## Video detection quota enforcement — 2026-12-20
+- Backend API Tests run #269 succeeded on the corrected no-active-worker guard (compile and full pytest steps green). Run: https://github.com/esame4619-coder/Face-AI/actions/runs/50631603321
+- Follow-up audit found `dispatch_video_face_detection` did not reserve daily worker quota, unlike image/video face swap and Chatterbox. Added atomic quota reservation, skip-on-exhaustion, and quota refund on failed/invalid worker response before failover in `backend/worker_pool.py`.
+- Added regression coverage in `backend/tests/test_worker_pool.py` for exhausted quota (no POST) and failed-first-worker refund followed by successful failover.
+- Commits: implementation `4eebd8982348d292534041be5e2a02f13ec2e576`; tests `18e5282729f42fb73a2a303cf1784e6da498d132`.
+- Backend API Tests pull-request run #274 is queued: https://github.com/esame4619-coder/Face-AI/actions/runs/50639334783. Do not claim these new tests pass until that run completes.
+- Android Release build #166 succeeded: Flutter analyze, widget tests, APK build and artifact upload all green. Artifact `Face-AI-APK` (26,143,828 bytes; SHA-256 `56fa144f8828121fd2364904e220c1154f37342e676131b20a3ab9520b1753e9`) is from feature commit `fca1e8284b20ae7da72df042024a59406016e07c`, not the later worker-pool changes. Artifact expires 2027-03-20. Do not describe it as built from the current PR head.
+- No live FaceFusion/Chatterbox/ACE-Step inference was performed. No merge or main-branch writes.

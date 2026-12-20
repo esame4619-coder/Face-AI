@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 /// Public, read-only discovery document. It contains no secrets; it only points
 /// the app at the currently deployed General AI control plane.
 const String backendDiscoveryUrl =
-    'https://api.github.com/repos/esame4619-coder/Face-AI/contents/backend-discovery.json?ref=agent%2Fgeneral-ai-branding-release-20261220';
+    'https://raw.githubusercontent.com/esame4619-coder/Face-AI/agent/general-ai-branding-release-20261220/backend-discovery.json';
 
 /// Validation for a backend base URL.
 bool isValidBackendUrl(String value) {
@@ -37,16 +37,10 @@ Future<String> resolveBackendUrl({
         )
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
-      final envelope = jsonDecode(response.body) as Map<String, dynamic>;
-      final encoded = envelope['content'];
-      if (encoded is String && encoded.trim().isNotEmpty) {
-        final normalized = encoded.replaceAll(RegExp(r'\s'), '');
-        final document = jsonDecode(utf8.decode(base64.decode(normalized)))
-            as Map<String, dynamic>;
-        final discovered = (document['manager_url'] ?? '').toString().trim();
-        if (discovered.isNotEmpty && isValidBackendUrl(discovered)) {
-          return discovered.replaceFirst(RegExp(r'/+$'), '');
-        }
+      final document = jsonDecode(response.body) as Map<String, dynamic>;
+      final discovered = (document['manager_url'] ?? '').toString().trim();
+      if (discovered.isNotEmpty && isValidBackendUrl(discovered)) {
+        return discovered.replaceFirst(RegExp(r'/+$'), '');
       }
     }
   } catch (_) {

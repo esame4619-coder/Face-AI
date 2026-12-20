@@ -1,7 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'dart:convert';
 import 'package:face_ai/backend_url.dart';
 
 void main() {
@@ -45,7 +46,7 @@ void main() {
     test('uses the saved legacy URL while registry has no deployment yet', () async {
       final document = base64Encode(utf8.encode('{"manager_url":""}'));
       final client = MockClient((request) async => http.Response(
-            jsonEncode({'content': document}),
+            utf8.decode(base64.decode(document)),
             200,
           ));
 
@@ -60,7 +61,7 @@ void main() {
     test('fails clearly when neither discovery nor legacy fallback exists', () async {
       final document = base64Encode(utf8.encode('{"manager_url":""}'));
       final client = MockClient((request) async => http.Response(
-            jsonEncode({'content': document}),
+            utf8.decode(base64.decode(document)),
             200,
           ));
 

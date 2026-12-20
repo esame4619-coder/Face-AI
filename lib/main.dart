@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'video_planner.dart';
 import 'voice_profile_store.dart';
+import 'backend_url.dart';
 
 void main() {
   runApp(const GeneralAI());
@@ -2004,15 +2005,6 @@ class _SettingsPageState extends State<SettingsPage> {
     var value = controller.text.trim();
     while (value.endsWith('/')) { value = value.substring(0, value.length - 1); }
     return value;
-  }
-  bool isValidBackendUrl(String value) {
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.host.isNotEmpty &&
-        uri.userInfo.isEmpty &&
-        uri.query.isEmpty &&
-        uri.fragment.isEmpty;
   }
   Future<void> saveSettings() async {
     final value = normalizedUrl();

@@ -2105,7 +2105,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 12),
                     const Text('لا تحتاج إلى إدخال رابط المدير يدويًا. شغّل دفتر AI-Studio-Manager-Colab وانشر عنوانه في ملف الاكتشاف؛ أدخل مفتاح المدير فقط إذا كان التحقق مفعّلًا.', style: TextStyle(color: Colors.white60)),
                     const SizedBox(height: 12),
-                    TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح الوصول (اختياري إذا فعّله الخادم)', border: OutlineInputBorder())),
+                    TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح المدير', border: OutlineInputBorder())),
                     const SizedBox(height: 12),
                     SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: saveSettings, icon: const Icon(Icons.save), label: const Text('حفظ الإعدادات'))),
                     const SizedBox(height: 8),

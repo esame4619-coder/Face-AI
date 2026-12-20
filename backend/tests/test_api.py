@@ -32,6 +32,13 @@ def test_health_reports_engine_state(monkeypatch):
     assert response.json()["engine_available"] is False
 
 
+def test_health_reports_dynamically_registered_worker_pool(monkeypatch):
+    monkeypatch.setattr(main, "has_workers", lambda: True)
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["worker_pool_configured"] is True
+
+
 def test_enhance_returns_png():
     response = client.post(
         "/api/enhance",

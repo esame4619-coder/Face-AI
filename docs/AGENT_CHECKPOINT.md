@@ -255,3 +255,11 @@
 - Backend API Tests pull-request run #274 is queued: https://github.com/esame4619-coder/Face-AI/actions/runs/50639334783. Do not claim these new tests pass until that run completes.
 - Android Release build #166 succeeded: Flutter analyze, widget tests, APK build and artifact upload all green. Artifact `Face-AI-APK` (26,143,828 bytes; SHA-256 `56fa144f8828121fd2364904e220c1154f37342e676131b20a3ab9520b1753e9`) is from feature commit `fca1e8284b20ae7da72df042024a59406016e07c`, not the later worker-pool changes. Artifact expires 2027-03-20. Do not describe it as built from the current PR head.
 - No live FaceFusion/Chatterbox/ACE-Step inference was performed. No merge or main-branch writes.
+
+
+## Video detection quota regression test correction — 2026-12-20
+- Backend run #274 reached pytest and exposed one stale assertion in `test_video_detection_dispatch_fails_over_without_spending_job_quota`: it expected the successful second worker to consume zero quota, contradicting the intended policy that successful jobs count and failed worker attempts are refunded.
+- Updated the assertion to expect one consumed job on the successful worker; failed first worker remains refunded to zero.
+- Commit: `ea38f03a81c90115df6c375bfb2ae266beef0b80`.
+- This is a test expectation correction only; the dispatch implementation was not weakened or changed.
+- Next: rerun backend tests on this commit and verify all tests pass before considering PR #25 ready. Keep PR open and unmerged.

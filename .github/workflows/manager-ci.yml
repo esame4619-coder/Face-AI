@@ -1,0 +1,88 @@
+name: General AI Manager — Build and Smoke Test
+
+on:
+  push:
+    branches: ["feature/shorts-studio-research"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/manager-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: general-ai-manager-ci
+  cancel-in-progress: true
+
+jobs:
+  manager:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+
+      - name: Run backend and manager API tests
+        working-directory: backend
+        env:
+          API_KEY: manager-ci-secret
+          WORKER_REGISTRATION_TOKEN: manager-ci-registration-secret
+          POOL_DB_PATH: /tmp/general-ai-manager-ci.sqlite3
+        run: pytest -q
+
+      - name: Build lightweight manager image
+        run: docker build -f backend/Dockerfile.manager -t general-ai-manager:ci backend
+
+      - name: Start manager container
+        run: |
+          docker run -d --name general-ai-manager-ci \
+            -p 18000:8000 \
+            -e API_KEY=manager-ci-secret \
+            -e WORKER_REGISTRATION_TOKEN=manager-ci-registration-secret \
+            -e POOL_DB_PATH=/data/worker_pool.sqlite3 \
+            general-ai-manager:ci
+
+      - name: Smoke test manager health and authenticated registry
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request
+          base = "http://127.0.0.1:18000"
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen(base + "/health", timeout=3) as response:
+                      health = json.load(response)
+                  break
+              except Exception:
+                  time.sleep(2)
+          else:
+              raise SystemExit("Manager did not become healthy")
+          assert health["status"] == "online", health
+          request = urllib.request.Request(
+              base + "/pool/registry",
+              headers={"Authorization": "Bearer manager-ci-secret"},
+          )
+          with urllib.request.urlopen(request, timeout=5) as response:
+              registry = json.load(response)
+          assert registry["registered"] == 0, registry
+          print("Manager smoke test passed:", health, registry)
+          PY
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker logs general-ai-manager-ci || true
+
+      - name: Stop manager container
+        if: always()
+        run: docker rm -f general-ai-manager-ci || true

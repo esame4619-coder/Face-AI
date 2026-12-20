@@ -423,14 +423,24 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                     if not health.is_success or health.json().get("status") != "online":
                         errors.append(f"{worker['name']}: unhealthy")
                         continue
-                    response = await client.post(
-                        worker["url"] + "/api/video-faces",
-                        files={"target_video": ("target.mp4", target_video, "video/mp4")},
-                        headers=headers,
-                    )
-                    if response.is_success:
-                        return response.json(), worker["name"]
-                    errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    reservation_day = datetime.now(timezone.utc).date().isoformat()
+                    if not await asyncio.to_thread(_try_reserve_job, worker["name"], worker["daily_jobs"]):
+                        errors.append(f"{worker['name']}: daily quota reached")
+                        continue
+                    completed = False
+                    try:
+                        response = await client.post(
+                            worker["url"] + "/api/video-faces",
+                            files={"target_video": ("target.mp4", target_video, "video/mp4")},
+                            headers=headers,
+                        )
+                        if response.is_success:
+                            completed = True
+                            return response.json(), worker["name"]
+                        errors.append(f"{worker['name']}: HTTP {response.status_code}")
+                    finally:
+                        if not completed:
+                            await asyncio.to_thread(_release_reserved_job, worker["name"], reservation_day)
                 except Exception as exc:
                     errors.append(f"{worker['name']}: {type(exc).__name__}")
             raise RuntimeError("No worker could detect faces. " + "; ".join(errors[-3:]))

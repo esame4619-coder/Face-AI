@@ -407,10 +407,10 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
     if not workers:
         raise RuntimeError("No remote workers are configured")
     active, warming, sleeping, invalid = scheduled_workers(workers)
+    if not active:
+        raise RuntimeError("No workers are inside an active rotation window")
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=900.0) as client:
-            if not active:
-                raise RuntimeError("No workers are inside an active rotation window")
             async with _selection_lock:
                 start = _cursor % len(active)
                 _cursor = (_cursor + 1) % len(active)

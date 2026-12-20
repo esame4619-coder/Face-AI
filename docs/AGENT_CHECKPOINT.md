@@ -235,3 +235,7 @@
 - Validation: test source was added against the current `feature/shorts-studio-research` implementation and statically reviewed. No pytest command was executed in this connector session; CI result is pending. No live worker or AI inference tested.
 - Related PR #24 currently has successful Manager Docker Build Check #205 and Deployment Config Check #80, but no Backend API Tests run is associated with its pull_request event. Those checks do not execute the new Python tests.
 - Next: enable/verify backend pytest CI on agent PRs, then add concurrency and quota-exhaustion coverage for the video-detection path after the quota implementation is present. No merge; `main` and PR #1 untouched.
+
+- Follow-up on this branch: updated `.github/workflows/backend-tests.yml` so pushes to `agent/**` and pull requests targeting `feature/shorts-studio-research` run the backend suite. This corrects the observed CI gap on the base branch, whose workflow only watched pushes to main/feature plus manual dispatch.
+- Workflow change commit: `3123c80fa3494488c91f459eddbd882588298a99`. PR #25 now contains both the two no-worker tests and the CI trigger change.
+- Current PR #25 head after the CI change: `3123c80fa3494488c91f459eddbd882588298a99`; verify the push-triggered Backend API Tests run before reporting test results.

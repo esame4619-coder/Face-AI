@@ -10,7 +10,6 @@ on:
       - "lib/**"
       - "test/**"
       - "deploy/**"
-      - "docs/**"
       - "pubspec.yaml"
       - "pubspec.lock"
   workflow_dispatch:
@@ -94,9 +93,14 @@ jobs:
             if [ "$agent_status" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ] && grep -Eqi '429|quota|503|temporarily unavailable|retry in' /tmp/gemini-agent.log; then
-              echo "Transient Gemini quota/service error; waiting 90 seconds before retry (attempt $((attempt + 1))/3)."
-              sleep 90
+            if grep -Eqi '429|quota exceeded|daily quota|free_tier_requests' /tmp/gemini-agent.log; then
+              echo "::error::Gemini free-tier daily quota is exhausted. Stop immediately; do not retry a daily quota failure."
+              exit "$agent_status"
+            fi
+            if [ "$attempt" -lt 3 ] && grep -Eqi '503|temporarily unavailable|UNAVAILABLE|fetch failed|ECONNRESET|ETIMEDOUT' /tmp/gemini-agent.log; then
+              delay=$((attempt * 45))
+              echo "Transient Gemini service/network error; waiting ${delay}s before retry (attempt $((attempt + 1))/3)."
+              sleep "$delay"
               continue
             fi
             exit "$agent_status"

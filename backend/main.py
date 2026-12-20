@@ -61,7 +61,9 @@ async def health():
         "status": "online",
         "engine": "FaceFusion",
         "engine_available": face_swap_engine.is_available(),
-        "worker_pool_configured": bool(os.getenv("WORKERS_JSON", "").strip()),
+        # Include static and live dynamically registered workers; the old
+        # environment-only check hid healthy registry workers from diagnostics.
+        "worker_pool_configured": has_workers(),
         "ai_enhance_available": ai_enhance_available(),
     }
 

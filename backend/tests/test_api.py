@@ -840,6 +840,36 @@ def test_dynamic_worker_registration_and_heartbeat_api(monkeypatch, tmp_path):
     assert status.json()["online"] == 1
 
 
+def test_manager_capabilities_reports_live_workers_without_secrets(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setattr(main, "registry_status", lambda: {
+        "registered": 3, "online": 2,
+        "workers": [
+            {"name": "face-1", "online": True, "capabilities": ["faceswap-image", "enhance"]},
+            {"name": "voice-1", "online": True, "capabilities": ["voice"]},
+            {"name": "offline-song", "online": False, "capabilities": ["songs"]},
+        ],
+    })
+    response = client.get("/api/capabilities")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["manager"] == "online"
+    assert payload["online_workers"] == 2
+    assert payload["workers_by_capability"]["faceswap-image"] == 1
+    assert payload["workers_by_capability"]["voice"] == 1
+    assert payload["workers_by_capability"]["songs"] == 0
+    assert payload["tools"]["voice_clone"] is True
+    assert payload["tools"]["music_generation"] is False
+    assert "url" not in response.text
+    assert "api_key" not in response.text
+
+
+def test_manager_capabilities_requires_api_key_when_configured(monkeypatch):
+    monkeypatch.setenv("API_KEY", "manager-secret")
+    response = client.get("/api/capabilities")
+    assert response.status_code == 401
+
+
 def test_dynamic_worker_registration_rejects_http_and_invalid_capability(monkeypatch, tmp_path):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "api-invalid-registry.sqlite3"))
     monkeypatch.setenv("WORKER_REGISTRATION_TOKEN", "api-registration-secret")

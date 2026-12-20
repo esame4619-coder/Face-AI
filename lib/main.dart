@@ -2098,14 +2098,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 ExpansionTile(
                   leading: Icon(Icons.cloud_sync_outlined),
                   title: Text('ربط المعالجة الذكية'),
-                  subtitle: Text('اربط مدير المعالجة ومحركات الذكاء الاصطناعي بعد تشغيلها.'),
+                  subtitle: Text('يكتشف التطبيق مدير المعالجة تلقائيًا.'),
                   childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
-                    const Text('من هنا تربط بوابة المدير مرة واحدة، وهي تتولى توزيع المهام على عمال الصور والفيديو ومحركات الصوت.'),
+                    const Text('عنوان المدير يُقرأ تلقائيًا من ملف الاكتشاف المنشور على GitHub، ويختبر التطبيق صحته قبل استخدامه.'),
                     const SizedBox(height: 12),
-                    const Text('أدخل رابط بوابة المدير الذي يظهر في دفتر AI-Studio-Manager-Colab، ثم مفتاح المدير. لا تضع مفاتيح العمال هنا؛ تحفظ داخل إعدادات المدير فقط. عند استخدام الهاتف استخدم رابط HTTPS الفعلي وليس localhost.', style: TextStyle(color: Colors.white60)),
-                    const SizedBox(height: 12),
-                    TextField(controller: controller, keyboardType: TextInputType.url, textDirection: TextDirection.ltr, decoration: const InputDecoration(hintText: 'http://192.168.1.5:8000', border: OutlineInputBorder(), labelText: 'رابط مدير المعالجة')),
+                    const Text('لا تحتاج إلى إدخال رابط المدير يدويًا. شغّل دفتر AI-Studio-Manager-Colab وانشر عنوانه في ملف الاكتشاف؛ أدخل مفتاح المدير فقط إذا كان التحقق مفعّلًا.', style: TextStyle(color: Colors.white60)),
                     const SizedBox(height: 12),
                     TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح الوصول (اختياري إذا فعّله الخادم)', border: OutlineInputBorder())),
                     const SizedBox(height: 12),

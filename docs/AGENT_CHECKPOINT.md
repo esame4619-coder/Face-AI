@@ -227,3 +227,39 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## Video face-detection unavailable-worker tests — 2026-12-20
+- On `agent/video-detection-no-worker-guards-20261220`, added two focused regression tests in `backend/tests/test_worker_pool.py`: no configured video-detection worker fails with the documented error, and a pool containing only a sleeping/out-of-window worker fails before creating an HTTP client or making a request.
+- Commit: `55e7365d617015d4bd40dfd9d2d1a33aef01feba`.
+- Validation: test source was added against the current `feature/shorts-studio-research` implementation and statically reviewed. No pytest command was executed in this connector session; CI result is pending. No live worker or AI inference tested.
+- Related PR #24 currently has successful Manager Docker Build Check #205 and Deployment Config Check #80, but no Backend API Tests run is associated with its pull_request event. Those checks do not execute the new Python tests.
+- Next: enable/verify backend pytest CI on agent PRs, then add concurrency and quota-exhaustion coverage for the video-detection path after the quota implementation is present. No merge; `main` and PR #1 untouched.
+
+- Follow-up on this branch: updated `.github/workflows/backend-tests.yml` so pushes to `agent/**` and pull requests targeting `feature/shorts-studio-research` run the backend suite. This corrects the observed CI gap on the base branch, whose workflow only watched pushes to main/feature plus manual dispatch.
+- Workflow change commit: `3123c80fa3494488c91f459eddbd882588298a99`. PR #25 now contains both the two no-worker tests and the CI trigger change.
+- Current PR #25 head after the CI change: `3123c80fa3494488c91f459eddbd882588298a99`; verify the push-triggered Backend API Tests run before reporting test results.
+
+- CI diagnosis for run #263 (commit `3123c80fa3494488c91f459eddbd882588298a99`): `127 passed, 1 failed, 1 warning, 16 subtests passed`. The failure was valid: `dispatch_video_face_detection` constructed `httpx.AsyncClient` before checking whether the active-worker list was empty.
+- Fixed `backend/worker_pool.py` by moving the empty-active-window guard before acquiring dispatch slots/opening the HTTP client. Existing regression test now asserts the intended no-network behavior.
+- Fix commit: `5fb5a2f7c4504e6998345aa50a30263e140885c9`. Push should trigger the existing backend workflow; verify its result before claiming success. No live inference tested.
+
+- Corrected the branch source after inspecting CI run #266 logs: the previous guard move had not reached the branch tip used by the run. The active-window check is now placed before both the dispatch semaphore and HTTP client creation in `backend/worker_pool.py`.
+- Corrective commit: `3878797c928c5647637bcad8c1d166a24ed2468e`. The prior run #266 result is **failure** (127 passed, 1 failed, 1 warning, 16 subtests passed); do not count it as validation of this correction. Await the new push-triggered Backend API Tests run.
+
+## Video detection quota enforcement — 2026-12-20
+- Backend API Tests run #269 succeeded on the corrected no-active-worker guard (compile and full pytest steps green). Run: https://github.com/esame4619-coder/Face-AI/actions/runs/50631603321
+- Follow-up audit found `dispatch_video_face_detection` did not reserve daily worker quota, unlike image/video face swap and Chatterbox. Added atomic quota reservation, skip-on-exhaustion, and quota refund on failed/invalid worker response before failover in `backend/worker_pool.py`.
+- Added regression coverage in `backend/tests/test_worker_pool.py` for exhausted quota (no POST) and failed-first-worker refund followed by successful failover.
+- Commits: implementation `4eebd8982348d292534041be5e2a02f13ec2e576`; tests `18e5282729f42fb73a2a303cf1784e6da498d132`.
+- Backend API Tests pull-request run #274 is queued: https://github.com/esame4619-coder/Face-AI/actions/runs/50639334783. Do not claim these new tests pass until that run completes.
+- Android Release build #166 succeeded: Flutter analyze, widget tests, APK build and artifact upload all green. Artifact `Face-AI-APK` (26,143,828 bytes; SHA-256 `56fa144f8828121fd2364904e220c1154f37342e676131b20a3ab9520b1753e9`) is from feature commit `fca1e8284b20ae7da72df042024a59406016e07c`, not the later worker-pool changes. Artifact expires 2027-03-20. Do not describe it as built from the current PR head.
+- No live FaceFusion/Chatterbox/ACE-Step inference was performed. No merge or main-branch writes.
+
+
+## Video detection quota regression test correction — 2026-12-20
+- Backend run #274 reached pytest and exposed one stale assertion in `test_video_detection_dispatch_fails_over_without_spending_job_quota`: it expected the successful second worker to consume zero quota, contradicting the intended policy that successful jobs count and failed worker attempts are refunded.
+- Updated the assertion to expect one consumed job on the successful worker; failed first worker remains refunded to zero.
+- Commit: `ea38f03a81c90115df6c375bfb2ae266beef0b80`.
+- This is a test expectation correction only; the dispatch implementation was not weakened or changed.
+- Next: rerun backend tests on this commit and verify all tests pass before considering PR #25 ready. Keep PR open and unmerged.

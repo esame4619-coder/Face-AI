@@ -297,7 +297,8 @@ def test_video_detection_dispatch_fails_over_without_spending_job_quota(monkeypa
     assert attempts[0][1]["Authorization"] == "Bearer key-a"
     assert attempts[1][1]["Authorization"] == "Bearer key-b"
     assert worker_pool._used_today("worker-a") == 0
-    assert worker_pool._used_today("worker-b") == 0
+    # The successful worker consumes one daily job; only failed attempts are refunded.
+    assert worker_pool._used_today("worker-b") == 1
 
 
 def test_video_swap_dispatch_forwards_reference_selection_and_counts_one_job(monkeypatch, tmp_path):
@@ -506,3 +507,122 @@ def test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config(monkey
 
     monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "4")
     assert worker_pool._status_probe_concurrency() == 4
+
+
+
+def test_video_face_detection_fails_clearly_when_no_worker_is_configured(monkeypatch):
+    import asyncio
+    import pytest
+
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: [])
+    with pytest.raises(RuntimeError, match="No remote workers are configured"):
+        asyncio.run(worker_pool.dispatch_video_face_detection(b"video-bytes"))
+
+
+def test_video_face_detection_fails_clearly_when_no_worker_is_in_active_window(monkeypatch):
+    import asyncio
+    import pytest
+
+    worker = {
+        "name": "sleeping-video-worker",
+        "url": "https://sleeping-worker.example",
+        "api_key": "",
+        "daily_jobs": 2,
+        "capabilities": ["video-detect"],
+    }
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: [worker])
+    monkeypatch.setattr(
+        worker_pool,
+        "scheduled_workers",
+        lambda _workers: ([], [], [worker], []),
+    )
+
+    class UnexpectedClient:
+        def __init__(self, **_kwargs):
+            raise AssertionError("HTTP client must not be created when no worker is active")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", UnexpectedClient)
+    with pytest.raises(RuntimeError, match="No workers are inside an active rotation window"):
+        asyncio.run(worker_pool.dispatch_video_face_detection(b"video-bytes"))
+
+
+def test_video_face_detection_enforces_daily_quota_before_dispatch(monkeypatch, tmp_path):
+    import asyncio
+    import pytest
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "video-detect-quota.sqlite3"))
+    worker = {
+        "name": "quota-video-worker",
+        "url": "https://quota-video.example",
+        "api_key": "",
+        "daily_jobs": 1,
+        "capabilities": ["video-detect"],
+    }
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: [worker])
+    monkeypatch.setattr(worker_pool, "scheduled_workers", lambda _workers: ([worker], [], [], []))
+    assert worker_pool._try_reserve_job(worker["name"], worker["daily_jobs"])
+
+    posts = []
+    class Response:
+        status_code = 200
+        is_success = True
+        def json(self): return {"status": "online"}
+
+    class Client:
+        def __init__(self, **_kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def get(self, *_args, **_kwargs): return Response()
+        async def post(self, *args, **kwargs):
+            posts.append(args[0])
+            return Response()
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", Client)
+    with pytest.raises(RuntimeError, match="daily quota reached"):
+        asyncio.run(worker_pool.dispatch_video_face_detection(b"video"))
+    assert posts == []
+    assert worker_pool._used_today(worker["name"]) == 1
+
+
+def test_video_face_detection_refunds_failed_worker_and_fails_over(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "video-detect-failover.sqlite3"))
+    workers = [
+        {"name": "detect-a", "url": "https://detect-a.example", "api_key": "", "daily_jobs": 2, "capabilities": ["video-detect"]},
+        {"name": "detect-b", "url": "https://detect-b.example", "api_key": "", "daily_jobs": 2, "capabilities": ["video-detect"]},
+    ]
+    monkeypatch.setattr(worker_pool, "_workers", lambda _capability: workers)
+    monkeypatch.setattr(worker_pool, "scheduled_workers", lambda _workers: (workers, [], [], []))
+    worker_pool._cursor = 0
+    attempted = []
+
+    class Response:
+        def __init__(self, status_code=200, payload=None):
+            self.status_code = status_code
+            self.is_success = 200 <= status_code < 300
+            self._payload = payload or {}
+        def json(self): return self._payload
+
+    class Client:
+        def __init__(self, **_kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def get(self, *_args, **_kwargs): return Response(payload={"status": "online"})
+        async def post(self, url, **_kwargs):
+            attempted.append(url)
+            if "detect-a" in url:
+                return Response(503)
+            return Response(payload={"faces": [{"face_id": 1}]})
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", Client)
+    result, name = asyncio.run(worker_pool.dispatch_video_face_detection(b"video"))
+    assert name == "detect-b"
+    assert result == {"faces": [{"face_id": 1}]}
+    assert attempted == [
+        "https://detect-a.example/api/video-faces",
+        "https://detect-b.example/api/video-faces",
+    ]
+    assert worker_pool._used_today("detect-a") == 0
+    assert worker_pool._used_today("detect-b") == 1

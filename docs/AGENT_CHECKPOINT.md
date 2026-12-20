@@ -237,3 +237,12 @@
 - Infrastructure truth: the app's processing screens still read `backend_url` from local preferences; the backend Worker Pool auto-selects workers only after a manager URL is configured and a live manager plus registered workers exist. Dynamic registration/heartbeat is implemented, but no permanent free public manager or continuously running GPU workers are provisioned by repository code. Colab notebooks remain temporary and require sessions to be started; do not represent them as always-on or user-transparent hosting.
 - Previous backend run #274 (ID `50639334783`) was cancelled during FFmpeg package installation before dependency installation, compilation, or pytest; no test result is claimed from that run.
 - Next: validate this branding-only PR with Android Release workflow; then continue a separate bounded task to remove app-side manual worker selection while preserving secure manager configuration. Do not invent a hosted endpoint or add paid services.
+
+
+## Automatic backend discovery — 2026-12-20
+- Removed the manager URL text field and manual URL save flow from the General AI settings screen. All six processing routes (image Face Swap, video Face Swap/detection, Shorts render, image enhancement, voice cloning/song generation, and voice conversion) now resolve their base URL through `resolveBackendUrl()`.
+- Added a public, non-secret discovery document at `backend-discovery.json` on `feature/shorts-studio-research`, fetched over the GitHub raw-content CDN. The app validates the discovered HTTPS/HTTP URL before use.
+- Existing installations retain a backwards-compatible fallback to their previously saved `backend_url`; new installations do not need to enter one. The API key setting remains separate and is never published in the discovery document.
+- Added focused tests for discovered URL normalization, legacy fallback, and the no-service error path.
+- Important deployment blocker: the discovery document currently has an empty `manager_url` and status `awaiting_free_control_plane_deployment`. No manager/control-plane host or live GPU workers are deployed. The UI no longer asks the user to paste a manager URL, but AI processing cannot become live until a free control-plane endpoint and worker capacity are actually deployed and its URL is published in the discovery document. Do not claim real inference or a ready always-on service yet.
+- Current code branch: `agent/general-ai-branding-release-20261220`; PR #26 remains open and unmerged into `feature/shorts-studio-research`. Do not merge to `main`.

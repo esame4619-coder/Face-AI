@@ -39,6 +39,14 @@ def test_health_reports_dynamically_registered_worker_pool(monkeypatch):
     assert response.json()["worker_pool_configured"] is True
 
 
+def test_health_stays_online_when_worker_configuration_is_malformed(monkeypatch):
+    monkeypatch.setenv("WORKERS_JSON", "{invalid-json")
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "online"
+    assert response.json()["worker_pool_configured"] is False
+
+
 def test_enhance_returns_png():
     response = client.post(
         "/api/enhance",

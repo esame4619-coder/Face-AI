@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'dart:convert';
 import 'package:face_ai/backend_url.dart';
 
 void main() {
@@ -34,7 +33,7 @@ void main() {
         '{"manager_url":"https://manager.example.com/"}',
       ));
       final client = MockClient((request) async => http.Response(
-            jsonEncode({'content': document}),
+            utf8.decode(base64.decode(document)),
             200,
           ));
 

@@ -16,7 +16,7 @@ from urllib.parse import urlparse, urljoin
 import httpx
 from rotation_policy import scheduled_workers, next_rotation_transition
 
-_MAX_FAILOVER = 3
+_MAX_FAILOVER = 64  # Try the full practical pool before declaring a capability unavailable.
 _REQUEST_TIMEOUT = 900.0
 _selection_lock = asyncio.Lock()
 _dispatch_slots = asyncio.Semaphore(4)

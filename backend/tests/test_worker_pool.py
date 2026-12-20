@@ -506,3 +506,62 @@ def test_status_probe_concurrency_is_bounded_and_tolerates_invalid_config(monkey
 
     monkeypatch.setenv("POOL_STATUS_CONCURRENCY", "4")
     assert worker_pool._status_probe_concurrency() == 4
+
+
+
+def test_large_pool_fails_over_beyond_three_workers(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "large-pool.sqlite3"))
+    monkeypatch.setenv("POOL_MAX_FAILOVER", "25")
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": f"worker-{index}", "url": f"https://worker-{index}.example", "daily_jobs": 2}
+        for index in range(1, 13)
+    ]))
+    worker_pool._cursor = 0
+    attempted = []
+
+    class Response:
+        def __init__(self, status_code=200, content=b"", payload=None):
+            self.status_code = status_code
+            self.content = content
+            self.is_success = 200 <= status_code < 300
+            self._payload = payload or {}
+        def json(self):
+            return self._payload
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs):
+            return Response(payload={"status": "online"})
+        async def post(self, url, **kwargs):
+            attempted.append(url)
+            if "worker-12.example" not in url:
+                return Response(status_code=503)
+            return Response(content=b"served-by-worker-12")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    result, name = asyncio.run(worker_pool.dispatch_faceswap(b"source", b"target"))
+
+    assert result == b"served-by-worker-12"
+    assert name == "worker-12"
+    assert len(attempted) == 12
+    assert worker_pool._used_today("worker-12") == 1
+
+
+def test_max_failover_limit_is_configurable_and_bounded(monkeypatch):
+    monkeypatch.delenv("POOL_MAX_FAILOVER", raising=False)
+    assert worker_pool._max_failover() == 25
+
+    monkeypatch.setenv("POOL_MAX_FAILOVER", "40")
+    assert worker_pool._max_failover() == 40
+
+    monkeypatch.setenv("POOL_MAX_FAILOVER", "1000")
+    assert worker_pool._max_failover() == 100
+
+    monkeypatch.setenv("POOL_MAX_FAILOVER", "0")
+    assert worker_pool._max_failover() == 1
+
+    monkeypatch.setenv("POOL_MAX_FAILOVER", "invalid")
+    assert worker_pool._max_failover() == 25

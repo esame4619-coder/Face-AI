@@ -27,8 +27,6 @@ void main() {
       expect(isValidBackendUrl('https://api.example.com#health'), isFalse);
     });
   });
-}
-
 
   group('resolveBackendUrl', () {
     test('discovers the manager URL from the public registry', () async {
@@ -73,3 +71,5 @@ void main() {
       );
     });
   });
+
+}

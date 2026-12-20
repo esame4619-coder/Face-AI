@@ -368,7 +368,7 @@ async def dispatch_video_faceswap(source: bytes, target_video: bytes, reference_
                 _cursor = (_cursor + 1) % len(active)
             ordered = active[start:] + active[:start]
             errors = []
-            for worker in ordered[:_MAX_FAILOVER]:
+            for worker in ordered[:_max_failover()]:
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:
                     health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
@@ -422,7 +422,7 @@ async def dispatch_video_face_detection(target_video: bytes) -> tuple[dict[str, 
                 _cursor = (_cursor + 1) % len(active)
             ordered = active[start:] + active[:start]
             errors = []
-            for worker in ordered[:_MAX_FAILOVER]:
+            for worker in ordered[:_max_failover()]:
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:
                     health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
@@ -458,7 +458,7 @@ async def dispatch_chatterbox(reference_audio: bytes, filename: str, content_typ
     ordered = active[start:] + active[:start]
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
-            for worker in ordered[:_MAX_FAILOVER]:
+            for worker in ordered[:_max_failover()]:
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:
                     health = await client.get(worker["url"] + "/health", headers=headers, timeout=8.0)
@@ -506,7 +506,7 @@ async def dispatch_ace_step(payload: dict[str, Any]) -> tuple[bytes, str]:
     ordered = active[start:] + active[:start]
     async with _dispatch_slots:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
-            for worker in ordered[:_MAX_FAILOVER]:
+            for worker in ordered[:_max_failover()]:
                 base = worker["url"].rstrip("/")
                 headers = {"Authorization": f"Bearer {worker['api_key']}"} if worker["api_key"] else {}
                 try:

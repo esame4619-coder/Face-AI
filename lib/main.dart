@@ -371,11 +371,7 @@ class _FaceSwapStudioState extends State<FaceSwapStudio> {
     if (sourceFace == null || targetImage == null || isProcessing) return;
     setState(() => isProcessing = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) {
-        baseUrl = baseUrl.substring(0, baseUrl.length - 1);
-      }
+      final baseUrl = await resolveBackendUrl();
       if (baseUrl.isEmpty) {
         throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
       }
@@ -589,9 +585,7 @@ class _VideoFaceSwapStudioState extends State<VideoFaceSwapStudio> {
   bool detecting = false;
 
   Future<String> _baseUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    var base = (prefs.getString('backend_url') ?? '').trim();
-    while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
+    final base = await resolveBackendUrl();
     if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
     return base;
   }
@@ -820,9 +814,7 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
     if (images.isEmpty || rendering) return;
     setState(() => rendering = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      var base = (prefs.getString('backend_url') ?? '').trim();
-      while (base.endsWith('/')) { base = base.substring(0, base.length - 1); }
+      final base = await resolveBackendUrl();
       if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
       final key = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
@@ -961,11 +953,7 @@ class _ImageStudioState extends State<ImageStudio> {
     if (selectedImage == null || isEnhancing) return;
     setState(() => isEnhancing = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) {
-        baseUrl = baseUrl.substring(0, baseUrl.length - 1);
-      }
+      final baseUrl = await resolveBackendUrl();
       if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/enhance'));
@@ -1357,9 +1345,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
   }
 
   Future<String> _backendBaseUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-    while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
+    final baseUrl = await resolveBackendUrl();
     if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
     return baseUrl;
   }

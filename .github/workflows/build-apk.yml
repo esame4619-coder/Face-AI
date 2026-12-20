@@ -97,7 +97,7 @@ jobs:
                   r'\s+android:(?:label|icon)="[^"]*"',
                   '',
                   match.group(1),
-              ) + ' android:label="استوديو الذكاء الاصطناعي" android:icon="@drawable/ic_launcher">',
+              ) + ' android:label="General AI" android:icon="@drawable/ic_launcher">',
               content,
               count=1,
           )

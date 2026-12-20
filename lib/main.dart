@@ -1973,7 +1973,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final TextEditingController controller = TextEditingController();
   final TextEditingController apiKeyController = TextEditingController();
   bool isLoading = true;
   bool isTesting = false;
@@ -1985,32 +1984,25 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() { super.initState(); loadSettings(); }
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    controller.text = prefs.getString('backend_url') ?? '';
     apiKeyController.text = prefs.getString('backend_api_key') ?? '';
     if (mounted) setState(() => isLoading = false);
   }
-  String normalizedUrl() {
-    var value = controller.text.trim();
-    while (value.endsWith('/')) { value = value.substring(0, value.length - 1); }
-    return value;
-  }
   Future<void> saveSettings() async {
-    final value = normalizedUrl();
-    if (value.isNotEmpty && !isValidBackendUrl(value)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// ومن غير بيانات دخول أو معاملات إضافية.')));
-      return;
-    }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('backend_url', value);
     await prefs.setString('backend_api_key', apiKeyController.text.trim());
+    final manager = await resolveBackendUrl(forceRefresh: true);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ عنوان خادم المعالجة.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(manager.isEmpty
+          ? 'تم حفظ مفتاح الوصول. لم يُنشر مدير متاح في ملف الاكتشاف بعد.'
+          : 'تم حفظ المفتاح واكتشاف مدير المعالجة تلقائيًا.'),
+    ));
   }
   Future<void> testConnection() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/health');
-    if (value.isEmpty || !isValidBackendUrl(value) || uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب رابط خادم صحيح يبدأ بـ http:// أو https:// أولاً.')));
+    final value = await resolveBackendUrl(forceRefresh: true);
+    final uri = value.isEmpty ? null : Uri.tryParse('$value/health');
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم يتم نشر مدير متاح بعد؛ شغّل دفتر المدير أولًا.')));
       return;
     }
     setState(() => isTesting = true);
@@ -2038,10 +2030,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   Future<void> refreshPoolStatus() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/pool/status');
-    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('احفظ رابط المدير أولاً.')));
+    final value = await resolveBackendUrl(forceRefresh: true);
+    final uri = value.isEmpty ? null : Uri.tryParse('$value/pool/status');
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم يتم اكتشاف مدير المعالجة؛ شغّل دفتر المدير أولًا.')));
       return;
     }
     setState(() => isLoadingPool = true);
@@ -2064,10 +2056,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   Future<void> refreshAudioEngineStatus() async {
-    final value = normalizedUrl();
-    final uri = Uri.tryParse('$value/api/audio-engines/status');
-    if (value.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('احفظ رابط المدير أولاً.')));
+    final value = await resolveBackendUrl(forceRefresh: true);
+    final uri = value.isEmpty ? null : Uri.tryParse('$value/api/audio-engines/status');
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم يتم اكتشاف مدير المعالجة؛ شغّل دفتر المدير أولًا.')));
       return;
     }
     setState(() => isLoadingAudioEngines = true);
@@ -2089,7 +2081,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
   @override
-  void dispose() { controller.dispose(); apiKeyController.dispose(); super.dispose(); }
+  void dispose() { apiKeyController.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
     return Scaffold(

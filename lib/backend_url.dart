@@ -24,7 +24,7 @@ Future<String> resolveBackendUrl({bool forceRefresh = false}) async {
 
   try {
     final response = await http
-        .get(Uri.parse(_discoveryUrl), headers: const {'Cache-Control': 'no-cache'})
+        .get(Uri.parse(_discoveryUrl), headers: {'Cache-Control': forceRefresh ? 'no-cache' : 'max-age=0'})
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);

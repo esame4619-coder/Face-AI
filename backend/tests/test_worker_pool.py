@@ -297,7 +297,8 @@ def test_video_detection_dispatch_fails_over_without_spending_job_quota(monkeypa
     assert attempts[0][1]["Authorization"] == "Bearer key-a"
     assert attempts[1][1]["Authorization"] == "Bearer key-b"
     assert worker_pool._used_today("worker-a") == 0
-    assert worker_pool._used_today("worker-b") == 0
+    # The successful worker consumes one daily job; only failed attempts are refunded.
+    assert worker_pool._used_today("worker-b") == 1
 
 
 def test_video_swap_dispatch_forwards_reference_selection_and_counts_one_job(monkeypatch, tmp_path):

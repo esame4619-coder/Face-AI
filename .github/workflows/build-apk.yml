@@ -2,7 +2,7 @@ name: Build Face AI APK
 
 on:
   push:
-    branches: [main, feature/shorts-studio-research]
+    branches: [main, feature/shorts-studio-research, "agent/**"]
     paths:
       - "lib/**"
       - "android/**"
@@ -10,6 +10,8 @@ on:
       - "pubspec.lock"
       - "test/**"
       - ".github/workflows/build-apk.yml"
+  pull_request:
+    branches: [feature/shorts-studio-research]
   workflow_dispatch:
 
 concurrency:

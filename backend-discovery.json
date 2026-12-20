@@ -1,4 +1,7 @@
 {
-  "manager_url": "",
-  "status": "awaiting_free_control_plane_deployment"
+  "manager_url": "https://african-reducing-til-assuming.trycloudflare.com",
+  "status": "online",
+  "updated_at": "2026-12-20T21:23:05.012102+00:00",
+  "health_url": "https://african-reducing-til-assuming.trycloudflare.com/health",
+  "branch": "feature/shorts-studio-research"
 }

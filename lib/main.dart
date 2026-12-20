@@ -373,8 +373,9 @@ class _FaceSwapStudioState extends State<FaceSwapStudio> {
     try {
       final baseUrl = await resolveBackendUrl();
       if (baseUrl.isEmpty) {
-        throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+        throw Exception('لم يتم العثور على خادم معالجة متاح؛ سيتم الاتصال تلقائيًا عند نشر المدير.');
       }
+      final prefs = await SharedPreferences.getInstance();
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/faceswap'));
       if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
@@ -815,7 +816,8 @@ class _ShortsStudioPageState extends State<ShortsStudioPage> {
     setState(() => rendering = true);
     try {
       final base = await resolveBackendUrl();
-      if (base.isEmpty) throw Exception('احفظ رابط خادم المعالجة من الإعدادات أولاً.');
+      if (base.isEmpty) throw Exception('لم يتم العثور على خادم معالجة متاح؛ تحقق من نشر المدير.');
+      final prefs = await SharedPreferences.getInstance();
       final key = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$base/api/shorts/render'));
       if (key.isNotEmpty) request.headers['Authorization'] = 'Bearer $key';
@@ -954,7 +956,8 @@ class _ImageStudioState extends State<ImageStudio> {
     setState(() => isEnhancing = true);
     try {
       final baseUrl = await resolveBackendUrl();
-      if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
+      if (baseUrl.isEmpty) throw Exception('لم يتم العثور على خادم معالجة متاح؛ تحقق من نشر المدير.');
+      final prefs = await SharedPreferences.getInstance();
       final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/enhance'));
       if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
@@ -1438,10 +1441,9 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     if (audio == null || isProcessing) return;
     setState(() => isProcessing = true);
     try {
+      final baseUrl = await resolveBackendUrl();
+      if (baseUrl.isEmpty) throw Exception('لم يتم العثور على خادم معالجة متاح؛ تحقق من نشر المدير.');
       final prefs = await SharedPreferences.getInstance();
-      var baseUrl = (prefs.getString('backend_url') ?? '').trim();
-      while (baseUrl.endsWith('/')) { baseUrl = baseUrl.substring(0, baseUrl.length - 1); }
-      if (baseUrl.isEmpty) throw Exception('احفظ عنوان خادم المعالجة من الإعدادات أولاً.');
       final bytes = audio!.bytes;
       if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الملف الصوتي؛ أعد اختياره.');
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/change-voice'));

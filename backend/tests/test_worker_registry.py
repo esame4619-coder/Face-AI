@@ -159,9 +159,10 @@ class WorkerRegistryTests(unittest.TestCase):
         self.assertEqual(len(worker_registry.registered_workers()), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_registry_database_connection_applies_busy_timeout(self):
         with worker_registry._connect() as db:
             self.assertEqual(db.execute("PRAGMA busy_timeout").fetchone()[0], 30000)
+
+
+if __name__ == "__main__":
+    unittest.main()

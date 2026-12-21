@@ -570,3 +570,9 @@ def test_dynamic_registry_database_failure_is_not_silently_treated_as_empty_pool
     import pytest
     with pytest.raises(sqlite3.OperationalError, match="database is locked"):
         worker_pool._workers("faceswap-image")
+
+
+def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
+    with worker_pool._usage_connection(timeout=7) as db:
+        assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000

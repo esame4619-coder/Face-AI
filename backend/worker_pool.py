@@ -4,6 +4,7 @@ Workers are opt-in and explicitly configured with WORKERS_JSON. The scheduler
 never creates accounts, bypasses provider limits, or assumes free capacity.
 """
 import asyncio
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -109,10 +110,20 @@ def _db_path() -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     return str(path)
 
+@contextmanager
+def _usage_connection(timeout: float = 30, isolation_level: str | None = ""):
+    """Always close SQLite handles; the connection context manager only commits."""
+    db = sqlite3.connect(_db_path(), timeout=timeout, isolation_level=isolation_level)
+    try:
+        db.execute(f"PRAGMA busy_timeout={max(1, int(timeout * 1000))}")
+        yield db
+    finally:
+        db.close()
+
 
 def _used_today(name: str) -> int:
     today = datetime.now(timezone.utc).date().isoformat()
-    with sqlite3.connect(_db_path(), timeout=10) as db:
+    with _usage_connection(timeout=10) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS worker_usage (
             worker TEXT NOT NULL, day TEXT NOT NULL, jobs INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(worker, day)
@@ -126,7 +137,7 @@ def _used_today(name: str) -> int:
 
 def _try_reserve_job(name: str, daily_limit: int) -> bool:
     today = datetime.now(timezone.utc).date().isoformat()
-    with sqlite3.connect(_db_path(), timeout=30, isolation_level=None) as db:
+    with _usage_connection(timeout=30, isolation_level=None) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS worker_usage (
             worker TEXT NOT NULL, day TEXT NOT NULL, jobs INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(worker, day)
@@ -154,7 +165,7 @@ def _try_reserve_job(name: str, daily_limit: int) -> bool:
 
 def _release_reserved_job(name: str, day: str) -> None:
     """Refund one reservation when a voice worker did not complete a valid job."""
-    with sqlite3.connect(_db_path(), timeout=30, isolation_level=None) as db:
+    with _usage_connection(timeout=30, isolation_level=None) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS worker_usage (
             worker TEXT NOT NULL, day TEXT NOT NULL, jobs INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(worker, day)

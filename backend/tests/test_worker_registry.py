@@ -164,5 +164,17 @@ class WorkerRegistryTests(unittest.TestCase):
             self.assertEqual(db.execute("PRAGMA busy_timeout").fetchone()[0], 30000)
 
 
+    def test_registry_commits_successful_writes_between_connections(self):
+        worker_registry.register_worker(
+            self._payload(), "test-registration-secret"
+        )
+        with worker_registry._connect() as db:
+            row = db.execute(
+                "SELECT name FROM worker_registry WHERE name=?",
+                ("face-worker-1",),
+            ).fetchone()
+        self.assertEqual(row[0], "face-worker-1")
+
+
 if __name__ == "__main__":
     unittest.main()

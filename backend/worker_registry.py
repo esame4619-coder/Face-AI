@@ -34,6 +34,10 @@ def _connect():
           capabilities TEXT NOT NULL,daily_jobs INTEGER NOT NULL DEFAULT 0,
           last_seen TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)""")
         yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 

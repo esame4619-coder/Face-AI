@@ -18,7 +18,7 @@ _ALLOWED_CAPABILITIES = {
 
 
 def _db_path():
-    path = Path(os.getenv("POOL_DB_PATH", "/data/worker_pool.sqlite3"))
+    path = Path(os.getenv("POOL_DB_PATH", "/tmp/general-ai-worker-pool.sqlite3"))
     path.parent.mkdir(parents=True, exist_ok=True)
     return str(path)
 

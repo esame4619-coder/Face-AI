@@ -124,8 +124,11 @@ void main() {
 
     await tester.tap(find.text('ربط المعالجة الذكية'));
     await tester.pumpAndSettle();
-    expect(find.text('رابط مدير المعالجة'), findsOneWidget);
-    expect(find.textContaining('بوابة المدير مرة واحدة'), findsOneWidget);
+    // The manager URL is discovered from the published discovery file;
+    // the settings screen intentionally exposes only the optional API key.
+    expect(find.text('رابط مدير المعالجة'), findsNothing);
+    expect(find.text('مفتاح المدير'), findsOneWidget);
+    expect(find.textContaining('عنوان المدير يُقرأ تلقائيًا'), findsOneWidget);
   });
 
 }

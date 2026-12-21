@@ -555,3 +555,18 @@ def test_dispatch_fails_over_beyond_first_three_workers(monkeypatch, tmp_path):
     assert len(attempted) == 5
     assert all(worker_pool._used_today(f"worker-{i}") == 0 for i in range(1, 5))
     assert worker_pool._used_today("worker-5") == 1
+
+
+def test_dynamic_registry_database_failure_is_not_silently_treated_as_empty_pool(monkeypatch):
+    import worker_registry
+    import sqlite3
+
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+
+    def broken_registry(_capability=None):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(worker_registry, "registered_workers", broken_registry)
+    import pytest
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        worker_pool._workers("faceswap-image")

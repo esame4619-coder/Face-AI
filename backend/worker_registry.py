@@ -4,6 +4,7 @@ import json
 import os
 import re
 import secrets
+from contextlib import contextmanager
 import sqlite3
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -22,13 +23,19 @@ def _db_path():
     return str(path)
 
 
+@contextmanager
 def _connect():
-    db = sqlite3.connect(_db_path(), timeout=15)
-    db.execute("""CREATE TABLE IF NOT EXISTS worker_registry (
-      name TEXT PRIMARY KEY,url TEXT NOT NULL,api_key TEXT NOT NULL DEFAULT '',
-      capabilities TEXT NOT NULL,daily_jobs INTEGER NOT NULL DEFAULT 0,
-      last_seen TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)""")
-    return db
+    """Yield a configured SQLite connection and always release its file handle."""
+    db = sqlite3.connect(_db_path(), timeout=30)
+    try:
+        db.execute("PRAGMA busy_timeout=30000")
+        db.execute("""CREATE TABLE IF NOT EXISTS worker_registry (
+          name TEXT PRIMARY KEY,url TEXT NOT NULL,api_key TEXT NOT NULL DEFAULT '',
+          capabilities TEXT NOT NULL,daily_jobs INTEGER NOT NULL DEFAULT 0,
+          last_seen TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)""")
+        yield db
+    finally:
+        db.close()
 
 
 def _authorized(token):

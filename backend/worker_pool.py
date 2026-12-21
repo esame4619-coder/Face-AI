@@ -77,12 +77,16 @@ def _workers(capability: str | None = None) -> list[dict[str, Any]]:
     # A heartbeat older than WORKER_HEARTBEAT_TTL_SECONDS is treated as stale.
     try:
         from worker_registry import registered_workers
+    except ImportError:
+        # Static-only deployments may intentionally omit the registry module.
+        registered_workers = None
+    if registered_workers is not None:
+        # Do not silently hide a broken registry/database. A false empty pool
+        # can route work to an unintended local fallback and conceal lost workers.
         known = {item["name"] for item in result}
         for item in registered_workers(capability):
             if item["name"] not in known:
                 result.append(item)
-    except (ImportError, sqlite3.Error, OSError):
-        pass
     return result
 
 

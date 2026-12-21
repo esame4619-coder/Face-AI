@@ -10,6 +10,9 @@ services:
       PORT: "8000"
       API_KEY: ${MANAGER_API_KEY:?Set MANAGER_API_KEY in .env}
       POOL_DB_PATH: /data/worker_pool.sqlite3
+      WORKER_REGISTRATION_TOKEN: ${WORKER_REGISTRATION_TOKEN:?Set WORKER_REGISTRATION_TOKEN in .env}
+      MAX_REGISTERED_WORKERS: "64"
+      WORKER_HEARTBEAT_TTL_SECONDS: "180"
       ALLOW_INSECURE_WORKER_URLS: "true"
       WORKERS_JSON: >-
         [{"name":"worker-1","url":"http://worker-1:8000","api_key":"${WORKER_1_API_KEY:?Set WORKER_1_API_KEY in .env}","daily_jobs":0},{"name":"worker-2","url":"http://worker-2:8000","api_key":"${WORKER_2_API_KEY:?Set WORKER_2_API_KEY in .env}","daily_jobs":0}]
@@ -39,7 +42,7 @@ services:
     mem_limit: 9g
     cpus: 1.5
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)); assert d.get('status') == 'online' and d.get('engine_available') is True"]
       interval: 45s
       timeout: 10s
       retries: 5

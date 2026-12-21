@@ -8,9 +8,11 @@ on:
       - ".github/workflows/backend-tests.yml"
   workflow_dispatch:
 
+# Keep each diagnostic run independent; rapid pushes must not cancel the
+# backend test job before the runner has been allocated.
 concurrency:
-  group: backend-tests-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  group: backend-tests-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

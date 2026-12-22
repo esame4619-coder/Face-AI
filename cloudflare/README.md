@@ -17,29 +17,37 @@ The gateway accepts up to 90 MB per proxied request to leave headroom under the 
 
 ## One-time deployment
 
-1. Create/sign in to a Cloudflare account and open **Workers & Pages**.
-2. Install Node.js 20+ on a computer (or use the Cloudflare dashboard editor if preferred).
-3. From the repository root, deploy this project:
-   ```bash
-   npx wrangler login
-   npx wrangler deploy
-   ```
-4. Create two strong random secrets (at least 32 random characters each), then set them:
-   ```bash
-   npx wrangler secret put API_KEY
-   npx wrangler secret put WORKER_REGISTRATION_TOKEN
-   ```
-   Use the first value as the app's manager API key. Use the second only in worker notebooks. Never commit either value or paste it into public chat.
-5. Copy the deployed `https://general-ai-control-plane.<your-account>.workers.dev` URL. Verify `/health` returns `status=online`.
-6. Update `backend-discovery.json` on the development branch with:
-   ```json
-   {
-     "status": "online",
-     "manager_url": "https://general-ai-control-plane.YOUR_ACCOUNT.workers.dev",
-     "provider": "cloudflare-workers"
-   }
-   ```
-   Keep `API_KEY` and `WORKER_REGISTRATION_TOKEN` out of this file. The app already keeps its manager API key separate from discovery.
+The repository includes an automated GitHub Actions deployment. The owner authorizes the Cloudflare account once; subsequent deployment and discovery publication are automatic.
+
+1. Create/sign in to a Cloudflare account. Create an API token with **Workers Scripts: Edit** permission for that account and copy the account ID from the Cloudflare dashboard.
+2. In GitHub open **Face-AI → Settings → Secrets and variables → Actions → New repository secret**. Add these four secrets:
+   - `CLOUDFLARE_API_TOKEN` — Cloudflare API token.
+   - `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
+   - `GENERAL_AI_MANAGER_API_KEY` — manager key; use the same value in the Android app.
+   - `GENERAL_AI_WORKER_REGISTRATION_TOKEN` — separate worker-registration secret; enter it only in worker notebooks.
+   Generate two different random secrets of at least 32 characters. Never commit or paste secrets into public chat.
+3. Merge PR #27 into `feature/shorts-studio-research` only after reviewing it. Then open **Actions → Deploy General AI Stable Manager → Run workflow** and choose `feature/shorts-studio-research`.
+4. The workflow deploys the Durable Object, sets both Cloudflare secrets, extracts the `workers.dev` URL, and commits that URL to `backend-discovery.json` on the development branch. No manual tunnel URL copying is needed.
+5. Verify the workflow output and open the published `/health` URL. The app discovers the URL from the development branch automatically.
+
+Manual CLI alternative:
+```bash
+npx wrangler login
+npx wrangler secret put API_KEY
+npx wrangler secret put WORKER_REGISTRATION_TOKEN
+npx wrangler deploy
+```
+
+The discovery document contains only the public manager URL and status. It must never contain either secret.
+
+Example discovery payload:
+```json
+{
+  "status": "online",
+  "manager_url": "https://general-ai-control-plane.YOUR_ACCOUNT.workers.dev",
+  "provider": "cloudflare-workers"
+}
+```
 
 ## Register workers
 

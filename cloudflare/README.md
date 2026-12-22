@@ -8,7 +8,7 @@ This is a lightweight Cloudflare Worker front door with a SQLite-backed Durable 
 - Durable worker registry and UTC daily quota counters.
 - Dynamic registration and 45-second heartbeat support.
 - Health checks, capability reporting, quota-aware routing, and failover.
-- FaceFusion image/video, video-face detection, image enhancement, Chatterbox voice cloning, and ACE-Step song routing.
+- FaceFusion image/video, video-face detection, image enhancement, Chatterbox voice cloning, ACE-Step song routing, and a CPU FFmpeg worker for voice effects and Shorts assembly.
 - No GPU is needed by the control plane.
 
 Free Colab runtimes are still temporary. They may disconnect, lose GPU access, or change their Quick Tunnel URL. The worker notebook must re-register after a restart. No legitimate free tier guarantees 24/7 GPU, 10 simultaneous workers, or 70 jobs every day. The gateway is persistent; the compute workers are not. Do not create extra accounts to evade provider limits.
@@ -72,6 +72,6 @@ Send `POST $MANAGER_URL/pool/workers/WORKER_NAME/heartbeat` with the same regist
 
 ## Current scope boundary
 
-The edge gateway can route `voice-effects` and `shorts` only after a compatible worker advertising those capabilities is registered. The existing FaceFusion, Chatterbox, and ACE-Step notebooks do not provide those two endpoints yet. They must not be reported as live until a compatible FFmpeg worker notebook and real end-to-end tests are added.
+The repository now includes `deploy/General-AI-FFmpeg-Media-Worker.ipynb`, which serves `voice-effects` and `shorts` on a temporary CPU Colab session and registers both capabilities. It is not live until that notebook is started and the two routes return valid MP3/MP4 files. The Shorts renderer assembles supplied media with FFmpeg; it is not text-to-video or AI image animation.
 
 The free edge control plane does not host GPU models and does not convert Colab into an always-on service. It gives the app one durable manager address and keeps worker state between temporary compute sessions.

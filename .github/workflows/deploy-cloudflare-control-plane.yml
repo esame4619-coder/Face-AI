@@ -44,9 +44,9 @@ jobs:
           REGISTRATION_TOKEN: ${{ secrets.GENERAL_AI_WORKER_REGISTRATION_TOKEN }}
         run: |
           set -euo pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler-deploy.log
           printf '%s' "$MANAGER_KEY" | npx --yes wrangler@4 secret put API_KEY
           printf '%s' "$REGISTRATION_TOKEN" | npx --yes wrangler@4 secret put WORKER_REGISTRATION_TOKEN
-          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler-deploy.log
           MANAGER_URL="$(grep -Eo 'https://general-ai-control-plane\.[A-Za-z0-9-]+\.workers\.dev' /tmp/wrangler-deploy.log | tail -n 1 || true)"
           if [ -z "$MANAGER_URL" ]; then
             echo "Could not read the workers.dev URL from Wrangler output."

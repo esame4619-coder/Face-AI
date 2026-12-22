@@ -1,7 +1,8 @@
 {
-  "manager_url": "https://incident-investing-delays-accepts.trycloudflare.com",
+  "manager_url": "https://general-ai-control-plane.esam1905.workers.dev",
   "status": "online",
-  "updated_at": "2026-12-21T03:24:14.232352+00:00",
-  "health_url": "https://incident-investing-delays-accepts.trycloudflare.com/health",
-  "branch": "feature/shorts-studio-research"
+  "updated_at": "2026-12-22T02:10:44Z",
+  "health_url": "https://general-ai-control-plane.esam1905.workers.dev/health",
+  "branch": "feature/shorts-studio-research",
+  "provider": "cloudflare-workers"
 }

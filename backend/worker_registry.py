@@ -210,3 +210,16 @@ def registry_status():
             for row in rows
         ],
     }
+
+def authenticate_worker(name, api_key):
+    """Authenticate a registered worker and return its registered capabilities."""
+    if not isinstance(api_key, str) or not api_key:
+        raise PermissionError("Worker credentials are required")
+    with _connect() as db:
+        row = db.execute(
+            "SELECT api_key,capabilities,enabled FROM worker_registry WHERE name=?",
+            (name,),
+        ).fetchone()
+    if not row or not row[2] or not row[0] or not secrets.compare_digest(row[0], api_key):
+        raise PermissionError("Worker credentials are invalid")
+    return json.loads(row[1])

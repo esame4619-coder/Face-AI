@@ -30,3 +30,21 @@ def test_chatterbox_dynamic_worker_notebook_pins_compatible_cuda_torch_stack():
     assert "torchvision=={TORCHVISION}+{CUDA}" in source
     assert "torchaudio=={TORCH}+{CUDA}" in source
     assert "TORCHVISION = '0.22.1'" in source
+
+
+
+def test_all_dynamic_audio_and_media_notebooks_use_stable_manager_discovery():
+    chatterbox = _notebook_source("deploy/Chatterbox-Arabic-Colab-Worker.ipynb")
+    music = _notebook_source("deploy/ACE-Step-Music-Colab-Worker.ipynb")
+    media = _notebook_source("deploy/General-AI-FFmpeg-Media-Worker.ipynb")
+
+    discovery = "feature/shorts-studio-research/backend-discovery.json"
+    assert discovery in chatterbox
+    assert discovery in music
+    assert discovery in media
+    assert "capabilities':['voice']" in chatterbox
+    assert "capabilities':['songs']" in music
+    assert "capabilities':['voice-effects','shorts']" in media
+    assert "time.sleep(45)" in chatterbox
+    assert "time.sleep(45)" in music
+    assert "time.sleep(45)" in media

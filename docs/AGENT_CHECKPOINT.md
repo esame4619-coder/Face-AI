@@ -227,3 +227,17 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## Stable free control-plane implementation — 2026-12-22
+- Isolated branch: `infra/cloudflare-durable-control-plane`; draft PR #27 targets `feature/shorts-studio-research`. Do not merge automatically and do not modify `main`.
+- Added `cloudflare/worker.js`: Cloudflare Worker front door + SQLite Durable Object registry, worker registration, authenticated heartbeat, 180-second TTL, capability/health reporting, UTC daily quotas, failover, FaceFusion routing, Chatterbox form adaptation, and ACE-Step task polling/audio retrieval.
+- Added `wrangler.toml`, `cloudflare/README.md`, validation workflow, and deployment workflow. After the owner adds four GitHub Actions secrets and merges PR #27 into the development branch, deployment workflow publishes the stable `workers.dev` URL into `backend-discovery.json`.
+- Added `backend/media_worker.py` and `deploy/General-AI-FFmpeg-Media-Worker.ipynb` for CPU FFmpeg voice effects and Shorts assembly. Added dynamic registration/heartbeat cells to Chatterbox and ACE-Step notebooks.
+- Added `backend/tests/test_media_worker.py` and notebook registration assertions in `backend/tests/test_colab_worker_notebooks.py`.
+- Validation evidence: Cloudflare control-plane validation run #50939006678 succeeded; Wrangler 4.176.2 dry-run succeeded; JavaScript syntax check passed; targeted pytest result was **7 passed, 1 warning**. This validates code/contracts only, not live Cloudflare deployment or model inference.
+- The current latest code commit is expected to be checked by Actions; inspect the latest Cloudflare Control Plane Validation run before continuing.
+- Hard blockers requiring owner action: create Cloudflare API token/account ID and add repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GENERAL_AI_MANAGER_API_KEY`, and `GENERAL_AI_WORKER_REGISTRATION_TOKEN`; then review/merge PR #27 into `feature/shorts-studio-research`. The app must use the same manager API key as the Cloudflare secret.
+- After deployment, verify the discovery URL and start the FaceFusion, Chatterbox, ACE-Step, and FFmpeg Colab notebooks. They are temporary compute sessions, not guaranteed 24/7 services.
+- Then perform real end-to-end tests from Android for image face swap, video face swap, voice clone, voice effects, song generation, and image enhancement. Test Shorts rendering as a separate editor path. Record actual output files and worker names; never mark a tool live based on health checks or mocked tests.
+- Free-tier limitation: no provider guarantees 24/7 free GPU, 10 simultaneous workers, or 70 jobs/day. The persistent manager is free-tier Cloudflare; compute capacity remains subject to legitimate Colab availability and limits.

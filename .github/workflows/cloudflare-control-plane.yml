@@ -1,0 +1,36 @@
+name: Cloudflare Control Plane Validation
+
+on:
+  push:
+    branches:
+      - infra/cloudflare-durable-control-plane
+  pull_request:
+    branches:
+      - feature/shorts-studio-research
+    paths:
+      - "cloudflare/**"
+      - "wrangler.toml"
+      - ".github/workflows/cloudflare-control-plane.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: node --check cloudflare/worker.js
+      - name: Validate Wrangler configuration and bundle
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/general-ai-wrangler
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install media worker test dependencies
+        run: python -m pip install -r backend/requirements.txt pytest
+      - name: Test FFmpeg worker API contracts
+        run: pytest -q backend/tests/test_media_worker.py backend/tests/test_colab_worker_notebooks.py

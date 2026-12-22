@@ -241,3 +241,15 @@
 - After deployment, verify the discovery URL and start the FaceFusion, Chatterbox, ACE-Step, and FFmpeg Colab notebooks. They are temporary compute sessions, not guaranteed 24/7 services.
 - Then perform real end-to-end tests from Android for image face swap, video face swap, voice clone, voice effects, song generation, and image enhancement. Test Shorts rendering as a separate editor path. Record actual output files and worker names; never mark a tool live based on health checks or mocked tests.
 - Free-tier limitation: no provider guarantees 24/7 free GPU, 10 simultaneous workers, or 70 jobs/day. The persistent manager is free-tier Cloudflare; compute capacity remains subject to legitimate Colab availability and limits.
+
+
+## Agent-platform cleanup — 2026-12-22
+- Working branch: `feature/shorts-studio-research`.
+- Latest verified branch commit at checkpoint update: `4f8f7f83bc1d71b1a81c6f52937b25cbd43f14be`.
+- Changed `.github/workflows/autonomous-agent.yml`: removed push and scheduled triggers; retained manual dispatch as a Gemini fallback.
+- Changed `.github/workflows/multi-robot-team.yml`: removed checkpoint-push trigger; retained manual robot selection; serialized the Robot 3 lane lock without relying on push-event metadata.
+- Added `docs/AGENT_PLATFORM_PLAN.md`: provider-neutral OpenHands candidate architecture, security boundaries, model policy, and staged rollout.
+- Verified by fetching all three files from the feature branch after commit. No backend/Flutter tests were run because this change only modifies workflow triggers and documentation. No OpenHands runtime has been deployed and no real coding-agent execution was tested.
+- Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
+- Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
+- Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.

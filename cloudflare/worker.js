@@ -271,9 +271,24 @@ export class WorkerRegistry extends DurableObject {
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (contentLength > MAX_PROXY_BYTES) return json({ detail: "Request exceeds the free edge gateway 90 MB limit" }, 413);
     let body;
-    try { body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(); }
-    catch { return json({ detail: "Could not read request body" }, 400); }
-    if (body && body.byteLength > MAX_PROXY_BYTES) return json({ detail: "Request exceeds the free edge gateway 90 MB limit" }, 413);
+    try {
+      if (capability === "voice") {
+        const incoming = await request.formData();
+        const sample = incoming.get("reference_audio");
+        const textValue = String(incoming.get("text") || "").trim();
+        const language = String(incoming.get("language") || "ar");
+        if (!(sample instanceof File) || !sample.size || sample.size > 30 * 1024 * 1024 || !textValue || textValue.length > 300) {
+          return json({ detail: "Invalid voice reference sample or text" }, 400);
+        }
+        body = new FormData();
+        body.append("reference_audio", sample, sample.name || "reference.wav");
+        body.append("text", textValue);
+        body.append("language_id", language);
+      } else {
+        body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+      }
+    } catch { return json({ detail: "Could not read request body" }, 400); }
+    if (body instanceof ArrayBuffer && body.byteLength > MAX_PROXY_BYTES) return json({ detail: "Request exceeds the free edge gateway 90 MB limit" }, 413);
 
     for (const worker of ordered) {
       if (!await this.probe(worker)) continue;
@@ -282,6 +297,8 @@ export class WorkerRegistry extends DurableObject {
       const headers = new Headers(request.headers);
       headers.delete("host");
       headers.delete("authorization");
+      headers.delete("content-length");
+      if (capability === "voice") headers.delete("content-type");
       if (worker.api_key) headers.set("authorization", `Bearer ${worker.api_key}`);
       const targetPath = capability === "voice" ? "/generate" : path;
       const target = new URL(targetPath + new URL(request.url).search, worker.url);

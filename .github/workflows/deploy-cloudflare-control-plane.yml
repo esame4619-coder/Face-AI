@@ -1,0 +1,75 @@
+name: Deploy General AI Stable Manager
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/shorts-studio-research
+    paths:
+      - "cloudflare/**"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-cloudflare-control-plane.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/shorts-studio-research
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate required deployment secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MANAGER_KEY: ${{ secrets.GENERAL_AI_MANAGER_API_KEY }}
+          REGISTRATION_TOKEN: ${{ secrets.GENERAL_AI_WORKER_REGISTRATION_TOKEN }}
+        run: |
+          test -n "$CF_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
+          test -n "$CF_ACCOUNT" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
+          test -n "$MANAGER_KEY" || (echo "Missing GENERAL_AI_MANAGER_API_KEY" && exit 1)
+          test -n "$REGISTRATION_TOKEN" || (echo "Missing GENERAL_AI_WORKER_REGISTRATION_TOKEN" && exit 1)
+      - name: Deploy stable Cloudflare manager and secrets
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MANAGER_KEY: ${{ secrets.GENERAL_AI_MANAGER_API_KEY }}
+          REGISTRATION_TOKEN: ${{ secrets.GENERAL_AI_WORKER_REGISTRATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$MANAGER_KEY" | npx --yes wrangler@4 secret put API_KEY
+          printf '%s' "$REGISTRATION_TOKEN" | npx --yes wrangler@4 secret put WORKER_REGISTRATION_TOKEN
+          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/wrangler-deploy.log
+          MANAGER_URL="$(grep -Eo 'https://general-ai-control-plane\.[A-Za-z0-9-]+\.workers\.dev' /tmp/wrangler-deploy.log | tail -n 1 || true)"
+          if [ -z "$MANAGER_URL" ]; then
+            echo "Could not read the workers.dev URL from Wrangler output."
+            echo "Open the Cloudflare Workers dashboard and copy the deployed URL."
+            exit 1
+          fi
+          echo "manager_url=$MANAGER_URL" >> "$GITHUB_OUTPUT"
+      - name: Publish stable manager discovery URL
+        env:
+          MANAGER_URL: ${{ steps.deploy.outputs.manager_url }}
+        run: |
+          set -euo pipefail
+          jq --arg url "$MANAGER_URL" --arg updated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '.manager_url=$url | .status="online" | .provider="cloudflare-workers" | .updated_at=$updated | .health_url=($url + "/health") | .branch="feature/shorts-studio-research"' \
+            backend-discovery.json > /tmp/backend-discovery.json
+          mv /tmp/backend-discovery.json backend-discovery.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend-discovery.json
+          if git diff --cached --quiet; then
+            echo "Discovery URL is already current."
+          else
+            git commit -m "Publish stable Cloudflare manager discovery URL"
+            git push origin HEAD:feature/shorts-studio-research
+          fi
+          echo "Stable manager deployed at $MANAGER_URL"

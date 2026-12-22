@@ -16,7 +16,8 @@ from engine import face_swap_engine
 from enhance_engine import is_available as ai_enhance_available, enhance as ai_enhance
 from worker_pool import dispatch_faceswap, dispatch_enhance, dispatch_video_faceswap, dispatch_video_face_detection, pool_status, has_workers
 from shorts_engine import render_slideshow
-from worker_registry import register_worker, heartbeat_worker, registry_status
+from worker_registry import register_worker, heartbeat_worker, registry_status, authenticate_worker
+import job_manager
 
 
 app = FastAPI(
@@ -143,6 +144,112 @@ async def worker_heartbeat(worker_name: str, x_worker_registration_token: str | 
         raise HTTPException(401, "Worker heartbeat is not authorized")
     except KeyError:
         raise HTTPException(404, "Worker is not registered")
+
+
+
+def _require_manager_key(authorization: str | None) -> None:
+    expected = os.getenv("API_KEY", "").strip()
+    if not expected:
+        raise HTTPException(503, "Manager API_KEY is not configured")
+    if not authorization or not secrets.compare_digest(authorization, f"Bearer {expected}"):
+        raise HTTPException(401, "Manager authentication required")
+
+
+def _worker_capabilities(worker_name: str, authorization: str | None) -> list[str]:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Worker authentication required")
+    token = authorization[7:].strip()
+    try:
+        return authenticate_worker(worker_name, token)
+    except PermissionError:
+        raise HTTPException(401, "Worker authentication failed") from None
+
+
+@app.post("/internal/jobs")
+async def create_queued_job(payload: dict, authorization: str | None = Header(default=None)):
+    """Trusted server-to-server enqueue endpoint; never expose the manager key in a mobile app."""
+    _require_manager_key(authorization)
+    try:
+        return job_manager.create_job(
+            user_id=str(payload.get("user_id", "")),
+            idempotency_key=str(payload.get("idempotency_key", "")),
+            capability=str(payload.get("capability", "")),
+            payload=payload.get("payload", {}),
+            max_attempts=payload.get("max_attempts", 3),
+        )
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+
+
+@app.get("/internal/jobs/{job_id}")
+async def read_queued_job(job_id: str, user_id: str, authorization: str | None = Header(default=None)):
+    _require_manager_key(authorization)
+    try:
+        return job_manager.get_job(job_id=job_id, user_id=user_id)
+    except KeyError:
+        raise HTTPException(404, "Job not found") from None
+
+
+@app.post("/pool/workers/{worker_name}/jobs/claim")
+async def claim_queued_job(worker_name: str, authorization: str | None = Header(default=None)):
+    capabilities = _worker_capabilities(worker_name, authorization)
+    try:
+        return job_manager.claim_job(worker_id=worker_name, capabilities=capabilities)
+    except ValueError:
+        raise HTTPException(400, "Worker cannot claim jobs") from None
+
+
+@app.post("/pool/workers/{worker_name}/jobs/{job_id}/start")
+async def start_queued_job(worker_name: str, job_id: str, payload: dict,
+                           authorization: str | None = Header(default=None)):
+    _worker_capabilities(worker_name, authorization)
+    try:
+        return job_manager.start_job(job_id=job_id, worker_id=worker_name,
+                                     lease_token=str(payload.get("lease_token", "")))
+    except KeyError:
+        raise HTTPException(404, "Job not found") from None
+    except PermissionError:
+        raise HTTPException(403, "Lease ownership check failed") from None
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+
+
+@app.post("/pool/workers/{worker_name}/jobs/{job_id}/renew")
+async def renew_queued_job(worker_name: str, job_id: str, payload: dict,
+                           authorization: str | None = Header(default=None)):
+    _worker_capabilities(worker_name, authorization)
+    try:
+        return job_manager.renew_lease(
+            job_id=job_id, worker_id=worker_name,
+            lease_token=str(payload.get("lease_token", "")),
+            lease_seconds=payload.get("lease_seconds", 120),
+        )
+    except KeyError:
+        raise HTTPException(404, "Job not found") from None
+    except PermissionError:
+        raise HTTPException(403, "Lease ownership check failed") from None
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+
+
+@app.post("/pool/workers/{worker_name}/jobs/{job_id}/finish")
+async def finish_queued_job(worker_name: str, job_id: str, payload: dict,
+                            authorization: str | None = Header(default=None)):
+    _worker_capabilities(worker_name, authorization)
+    try:
+        return job_manager.finish_job(
+            job_id=job_id, worker_id=worker_name,
+            lease_token=str(payload.get("lease_token", "")),
+            output_ref=payload.get("output_ref"),
+            error_code=payload.get("error_code"),
+            retryable=bool(payload.get("retryable", False)),
+        )
+    except KeyError:
+        raise HTTPException(404, "Job not found") from None
+    except PermissionError:
+        raise HTTPException(403, "Lease ownership check failed") from None
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
 
 
 @app.get("/pool/registry")

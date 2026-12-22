@@ -48,9 +48,19 @@ function cleanWorkerUrl(value) {
   }
   return url.origin;
 }
+function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  let difference = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i++) {
+    difference |= (left.charCodeAt(i % Math.max(1, left.length)) || 0) ^
+      (right.charCodeAt(i % Math.max(1, right.length)) || 0);
+  }
+  return difference === 0;
+}
 function authMatches(request, expected) {
   const value = request.headers.get("authorization") || "";
-  return Boolean(expected && value === `Bearer ${expected}`);
+  return Boolean(expected && constantTimeEqual(value, `Bearer ${expected}`));
 }
 function cors(response) {
   const headers = new Headers(response.headers);
@@ -73,25 +83,11 @@ export default {
 export class WorkerRegistry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.ctx.storage.sql.exec(`
-      CREATE TABLE IF NOT EXISTS workers (
-        name TEXT PRIMARY KEY,
-        url TEXT NOT NULL,
-        api_key TEXT NOT NULL,
-        capabilities TEXT NOT NULL,
-        daily_jobs INTEGER NOT NULL,
-        last_seen INTEGER NOT NULL,
-        enabled INTEGER NOT NULL DEFAULT 1
-      );
-      CREATE TABLE IF NOT EXISTS usage (
-        worker TEXT NOT NULL,
-        day TEXT NOT NULL,
-        jobs INTEGER NOT NULL DEFAULT 0,
-        PRIMARY KEY(worker, day)
-      );
-      CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      INSERT OR IGNORE INTO metadata(key, value) VALUES ('cursor', '0');
-    `);
+    const sql = this.ctx.storage.sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS workers (name TEXT PRIMARY KEY, url TEXT NOT NULL, api_key TEXT NOT NULL, capabilities TEXT NOT NULL, daily_jobs INTEGER NOT NULL, last_seen INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1)");
+    sql.exec("CREATE TABLE IF NOT EXISTS usage (worker TEXT NOT NULL, day TEXT NOT NULL, jobs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(worker, day))");
+    sql.exec("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    sql.exec("INSERT OR IGNORE INTO metadata(key, value) VALUES ('cursor', '0')");
   }
 
   async fetch(request) {
@@ -151,7 +147,7 @@ export class WorkerRegistry extends DurableObject {
 
   async heartbeat(request, name) {
     const token = request.headers.get("x-worker-registration-token") || "";
-    if (!this.env.WORKER_REGISTRATION_TOKEN || token !== this.env.WORKER_REGISTRATION_TOKEN) return unauthorized();
+    if (!this.env.WORKER_REGISTRATION_TOKEN || !constantTimeEqual(token, this.env.WORKER_REGISTRATION_TOKEN)) return unauthorized();
     const now = Math.floor(Date.now() / 1000);
     const result = this.ctx.storage.sql.exec(
       "UPDATE workers SET last_seen = ? WHERE name = ? AND enabled = 1", now, name

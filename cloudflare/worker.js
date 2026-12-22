@@ -238,13 +238,18 @@ export class WorkerRegistry extends DurableObject {
 
   async capabilities() {
     const workers = this.rows();
+    const health = await Promise.all(workers.map(async (worker) => ({
+      worker, online: await this.probe(worker),
+    })));
+    const online = health.filter((item) => item.online).map((item) => item.worker);
     const counts = {};
-    for (const cap of CAPABILITIES) counts[cap] = workers.filter((w) => w.capabilities.includes(cap)).length;
+    for (const cap of CAPABILITIES) counts[cap] = online.filter((w) => w.capabilities.includes(cap)).length;
     const tools = {};
     for (const [tool, caps] of Object.entries(TOOL_CAPABILITIES)) tools[tool] = caps.some((cap) => counts[cap] > 0);
     return json({
-      manager: "online", registered_workers: this.ctx.storage.sql.exec("SELECT COUNT(*) AS n FROM workers WHERE enabled=1").toArray()[0].n,
-      online_workers: workers.length, worker_capacity: MAX_WORKERS, workers_by_capability: counts,
+      manager: "online",
+      registered_workers: this.ctx.storage.sql.exec("SELECT COUNT(*) AS n FROM workers WHERE enabled=1").toArray()[0].n,
+      online_workers: online.length, worker_capacity: MAX_WORKERS, workers_by_capability: counts,
       local_engines: { facefusion: false, enhance: false, ffmpeg: false }, tools,
     });
   }

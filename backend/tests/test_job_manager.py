@@ -106,3 +106,22 @@ def test_lease_expiry_exhausts_attempt_budget(tmp_path, monkeypatch):
                    (job["job_id"],))
     assert job_manager.claim_job(worker_id="w2", capabilities=["enhance"]) is None
     assert job_manager.get_job(job_id=job["job_id"], user_id="u")["state"] == "failed"
+
+def test_lease_renewal_extends_active_claim(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    job = job_manager.create_job(user_id="u", idempotency_key="renew", capability="voice", payload={})
+    claim = job_manager.claim_job(worker_id="worker", capabilities=["voice"], lease_seconds=30)
+    renewed = job_manager.renew_lease(job_id=job["job_id"], worker_id="worker",
+                                      lease_token=claim["lease_token"], lease_seconds=300)
+    assert renewed["state"] == "leased"
+    assert renewed["lease_expires_at"] > claim["lease_expires_at"]
+    with pytest.raises(PermissionError):
+        job_manager.renew_lease(job_id=job["job_id"], worker_id="other",
+                                 lease_token=claim["lease_token"])
+
+
+def test_lease_renewal_rejects_invalid_duration(tmp_path, monkeypatch):
+    setup_db(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="lease_seconds"):
+        job_manager.renew_lease(job_id="missing", worker_id="worker",
+                                 lease_token="token", lease_seconds=2)

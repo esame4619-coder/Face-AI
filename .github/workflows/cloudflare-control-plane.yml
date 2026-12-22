@@ -33,4 +33,4 @@ jobs:
       - name: Install media worker test dependencies
         run: python -m pip install -r backend/requirements.txt pytest
       - name: Test FFmpeg worker API contracts
-        run: pytest -q backend/tests/test_media_worker.py
+        run: pytest -q backend/tests/test_media_worker.py backend/tests/test_colab_worker_notebooks.py

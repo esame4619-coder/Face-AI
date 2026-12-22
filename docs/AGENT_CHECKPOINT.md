@@ -253,3 +253,11 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Root architecture foundation — 2026-12-22
+- Created isolated branch `infra/general-ai-agent-foundation` from `feature/shorts-studio-research`; no changes to `main`, no merge.
+- Added `docs/GENERAL_AI_ROOT_ARCHITECTURE.md` (commit `f9756738b90845d0e00e02ef2ab189273e949b66`). It defines the four-plane architecture (Android client, Cloudflare control plane, specialist compute workers, isolated coding-agent plane), worker/job contracts, quota-aware scheduling score, leases/idempotency/failover, security/privacy invariants, free-first hosting policy, and measurable acceptance gates.
+- This is architecture/specification work only. No OCI tenancy, VM, OpenHands runtime, coding model, GPU worker, or live inference has been provisioned or verified.
+- Existing Cloudflare control-plane and six-tool app code are retained. OpenHands remains a candidate; model/provider must pass a tool-calling/code-edit smoke test before autonomous execution.
+- Next: inspect the Cloudflare worker implementation and current deployment state; run its validation suite and live health/auth checks where possible. Then implement worker lease/idempotency/readiness contracts with regression tests. Separately verify a genuinely eligible free host and current Oracle signup/region constraints before any account/resource creation.

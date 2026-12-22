@@ -42,7 +42,7 @@ function cleanWorkerUrl(value) {
   try { url = new URL(String(value || "")); } catch { return null; }
   if (url.protocol !== "https:" || !url.hostname || url.username || url.password ||
       url.search || url.hash || url.hostname === "localhost" ||
-      url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local") ||
+      url.hostname.endsWith(".localhost") || url.hostname.endsWith(".local") || url.hostname.includes(":") ||
       /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname)) {
     return null;
   }

@@ -217,3 +217,22 @@ def get_job(*, job_id: str, user_id: str) -> dict[str, Any]:
         if not row:
             raise KeyError("Job not found")
         return _public(row)
+
+def renew_lease(*, job_id: str, worker_id: str, lease_token: str,
+                lease_seconds: int = 120) -> dict[str, Any]:
+    """Extend an active worker lease without changing its ownership token."""
+    if not 10 <= int(lease_seconds) <= 3600:
+        raise ValueError("lease_seconds must be between 10 and 3600")
+    now_dt = _now()
+    with _db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = _owned_job(db, job_id, worker_id, lease_token)
+        if row["state"] not in {"leased", "running"}:
+            db.execute("ROLLBACK")
+            raise ValueError("Only active jobs can renew a lease")
+        expires = _stamp(now_dt + timedelta(seconds=int(lease_seconds)))
+        db.execute("UPDATE jobs SET lease_expires_at=?,updated_at=? WHERE job_id=?",
+                   (expires, _stamp(now_dt), job_id))
+        updated = db.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+        db.execute("COMMIT")
+        return _public(updated)

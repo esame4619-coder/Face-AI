@@ -1,20 +1,8 @@
-name: Autonomous General AI Developer
+name: Autonomous General AI Developer (manual fallback)
 
 on:
-  push:
-    branches: [feature/shorts-studio-research]
-    paths:
-      - ".github/workflows/autonomous-agent.yml"
-      - "AGENTS.md"
-      - "backend/**"
-      - "lib/**"
-      - "test/**"
-      - "deploy/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
+  # Manual fallback only; automatic Gemini runs exhausted the shared free quota.
   workflow_dispatch:
-  schedule:
-    - cron: "15 1 * * *"
 
 concurrency:
   group: general-ai-autonomous-developer

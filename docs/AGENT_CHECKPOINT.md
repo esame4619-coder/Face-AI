@@ -227,3 +227,10 @@
 - Removed the duplicate APK build from `.github/workflows/shorts-feature-check.yml`; that workflow now validates Flutter analysis/tests only, while `.github/workflows/build-apk.yml` owns release APK generation.
 - Current branch head: `8aea380197b2348469ced9852635065050fef68f`. The six-robot run #134 is still draining its old serialized matrix: Robots 1–4 failed on shared Gemini quota; Robot 5 is still executing; Robot 6 is queued. Quota-safe run #137 is waiting behind that older run. The new workflow has fail-fast and immediate 429 stop behavior.
 - Next: verify APK run #166 completes and uploads `Face-AI-APK`; verify Shorts validation run #231 and Robot 3 Voice Tests #28 remain green; inspect Robot 5/6 results and then the queued quota-safe run #137. Do not claim a real Chatterbox inference until a live Colab worker completes a real synthesis request.
+
+
+## Video face-detection quota accounting — 2026-12-20
+- On `agent/video-detection-quota-accounting-20261220`, updated `backend/worker_pool.py` so video face detection reserves one daily quota unit before dispatch, skips exhausted workers, and refunds a reservation after failed attempts; successful detection retains the charge.
+- Updated `backend/tests/test_worker_pool.py` to assert failed first-worker quota is refunded and successful failover worker quota increments exactly once.
+- Validation: source-level replacement and expected test assertions verified before commit. GitHub Actions run for PR #23 completed successfully (Backend API Tests run #249 and Manager Docker Build Check run #204); those runs validate PR #23, not this new change. No pytest run is yet associated with this branch. No real worker/inference tested.
+- Next: inspect CI for this PR, then add focused no-worker and concurrency tests for video-detection dispatch. No merge; main and PR #1 untouched.

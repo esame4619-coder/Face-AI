@@ -1085,3 +1085,19 @@ def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
     )
     assert response.status_code == 400
     assert "UTF-8" in response.json()["detail"]
+
+
+def test_manager_capabilities_reports_local_voice_effects_without_clone_worker(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setattr(main, "registry_status", lambda: {
+        "registered": 0, "online": 0, "workers": [],
+    })
+    monkeypatch.setattr(main.shutil, "which", lambda executable: (
+        "/usr/bin/ffmpeg" if executable == "ffmpeg" else None
+    ))
+    response = client.get("/api/capabilities")
+    assert response.status_code == 200
+    tools = response.json()["tools"]
+    assert tools["voice_effects"] is True
+    assert tools["voice_clone"] is False
+    assert tools["music_generation"] is False

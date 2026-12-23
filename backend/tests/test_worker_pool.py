@@ -257,6 +257,7 @@ def test_daily_quota_reservation_is_atomic_under_concurrency(tmp_path, monkeypat
     assert sum(results) == limit
     assert worker_pool._used_today("shared-worker") == limit
 
+
 def test_daily_quota_reservation_is_atomic_across_processes(tmp_path, monkeypatch):
     """Separate manager processes cannot over-reserve one worker's SQLite quota."""
     from concurrent.futures import ProcessPoolExecutor

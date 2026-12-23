@@ -2,7 +2,7 @@ name: Backend API Tests
 
 on:
   push:
-    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane"]
+    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane", "infra/general-ai-agent-foundation"]
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"

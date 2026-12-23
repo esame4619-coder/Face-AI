@@ -1,0 +1,23 @@
+name: OCI Always Free Host - Validate Only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: infra/general-ai-agent-foundation
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Format check
+        run: terraform fmt -check -recursive deploy/oci-always-free
+      - name: Initialize without backend
+        working-directory: deploy/oci-always-free
+        run: terraform init -backend=false
+      - name: Validate configuration
+        working-directory: deploy/oci-always-free
+        run: terraform validate

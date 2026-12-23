@@ -47,8 +47,8 @@ def test_all_dynamic_audio_and_media_notebooks_use_stable_manager_discovery():
     assert "capabilities': ['faceswap-image','faceswap-video','video-detect','enhance']" in facefusion
     assert "registration_token = getpass(" in facefusion
     assert "AI-Studio-Manager-Colab" not in facefusion
-    assert "capabilities':['voice']" in chatterbox
-    assert "capabilities':['songs']" in music
+    assert "capabilities': ['voice']" in chatterbox
+    assert "capabilities': ['songs']" in music
     assert "capabilities':['voice-effects','shorts']" in media
     assert "time.sleep(45)" in chatterbox
     assert "time.sleep(45)" in music

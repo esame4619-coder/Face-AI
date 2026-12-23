@@ -1101,3 +1101,27 @@ def test_manager_capabilities_reports_local_voice_effects_without_clone_worker(m
     assert tools["voice_effects"] is True
     assert tools["voice_clone"] is False
     assert tools["music_generation"] is False
+
+
+
+def test_capabilities_distinguish_voice_effects_from_voice_clone(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "registry_status",
+        lambda: {"registered": 0, "online": 0, "workers": []},
+    )
+    monkeypatch.setattr(
+        main.shutil,
+        "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+    monkeypatch.setattr(main.face_swap_engine, "is_available", lambda: False)
+    monkeypatch.setattr(main, "ai_enhance_available", lambda: False)
+
+    response = client.get("/api/capabilities")
+
+    assert response.status_code == 200
+    tools = response.json()["tools"]
+    assert tools["voice_effects"] is True
+    assert tools["voice_clone"] is False
+    assert tools["music_generation"] is False

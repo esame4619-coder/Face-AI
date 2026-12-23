@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'video_planner.dart';
 import 'voice_profile_store.dart';
 import 'backend_url.dart';
+import 'local_image_enhancer.dart';
 
 void main() {
   runApp(const GeneralAI());
@@ -955,23 +957,51 @@ class _ImageStudioState extends State<ImageStudio> {
     if (selectedImage == null || isEnhancing) return;
     setState(() => isEnhancing = true);
     try {
-      final baseUrl = await resolveBackendUrl();
-      if (baseUrl.isEmpty) throw Exception('لم يتم العثور على خادم معالجة متاح؛ تحقق من نشر المدير.');
-      final prefs = await SharedPreferences.getInstance();
-      final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
-      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/enhance'));
-      if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
-      request.files.add(await http.MultipartFile.fromPath('image', selectedImage!.path));
-      final streamed = await request.send().timeout(const Duration(minutes: 2));
-      final response = await http.Response.fromStream(streamed);
-      if (response.statusCode != 200) throw Exception('الخادم رد برمز ${response.statusCode}.');
-      final engine = response.headers['x-enhancement-engine'] ?? 'unknown';
+      Uint8List? resultBytes;
+      var engine = 'offline-classical';
+      String? remoteFailure;
+
+      // Prefer a real remote super-resolution worker when one is reachable.
+      try {
+        final baseUrl = await resolveBackendUrl();
+        if (baseUrl.isEmpty) {
+          throw Exception('لا يوجد خادم متصل');
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final apiKey = (prefs.getString('backend_api_key') ?? '').trim();
+        final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/api/enhance'));
+        if (apiKey.isNotEmpty) request.headers['Authorization'] = 'Bearer $apiKey';
+        request.files.add(await http.MultipartFile.fromPath('image', selectedImage!.path));
+        final streamed = await request.send().timeout(const Duration(minutes: 2));
+        final response = await http.Response.fromStream(streamed);
+        if (response.statusCode != 200) {
+          throw Exception('الخادم رد برمز ${response.statusCode}');
+        }
+        resultBytes = response.bodyBytes;
+        engine = response.headers['x-enhancement-engine'] ?? 'remote-worker';
+      } catch (error) {
+        remoteFailure = error.toString();
+      }
+
+      // Always keep the photo tool useful offline; clearly label this as
+      // classical enhancement rather than claiming neural/AI super-resolution.
+      resultBytes ??= enhanceImageOffline(await selectedImage!.readAsBytes());
+
       final directory = await getApplicationDocumentsDirectory();
       final output = File('${directory.path}/enhanced_${DateTime.now().millisecondsSinceEpoch}.png');
-      await output.writeAsBytes(response.bodyBytes, flush: true);
+      await output.writeAsBytes(resultBytes, flush: true);
       if (!mounted) return;
       setState(() => enhancedImage = output);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(engine == 'EDSR-x2' ? 'تم التحسين بالذكاء الاصطناعي EDSR x2 وحفظ الصورة.' : 'تم التحسين الأساسي وحفظ الصورة. خادم AI Super Resolution غير محمّل حالياً.')));
+
+      final message = engine == 'EDSR-x2'
+          ? 'تم التحسين بمحرك الذكاء الاصطناعي EDSR x2 وحفظ الصورة.'
+          : engine == 'offline-classical'
+              ? 'تم التحسين على الهاتف بدون إنترنت: ضبط ألوان وتباين وتكبير حتى 2x. هذه معالجة تقليدية وليست نموذج AI.'
+              : 'تم تحسين الصورة عبر خادم المعالجة وحفظها.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      if (remoteFailure != null) {
+        debugPrint('General AI remote enhancement unavailable; used offline fallback: $remoteFailure');
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحسين الصورة: $error')));

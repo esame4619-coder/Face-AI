@@ -840,21 +840,37 @@ def test_dynamic_worker_registration_and_heartbeat_api(monkeypatch, tmp_path):
     assert status.json()["online"] == 1
 
 
-def test_manager_capabilities_reports_live_workers_without_secrets(monkeypatch):
+def test_manager_capabilities_reports_only_healthy_quota_ready_workers(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
-    monkeypatch.setattr(main, "registry_status", lambda: {
-        "registered": 3, "online": 2,
-        "workers": [
-            {"name": "face-1", "online": True, "capabilities": ["faceswap-image", "enhance"]},
-            {"name": "voice-1", "online": True, "capabilities": ["voice"]},
-            {"name": "offline-song", "online": False, "capabilities": ["songs"]},
-        ],
-    })
+
+    async def fake_pool_status():
+        return {
+            "configured": 3,
+            "workers": [
+                {"name": "face-1", "online": True, "accepting_new_jobs": True,
+                 "capabilities": ["faceswap-image", "enhance"]},
+                {"name": "voice-1", "online": True, "accepting_new_jobs": True,
+                 "capabilities": ["voice"]},
+                {"name": "offline-song", "online": False, "accepting_new_jobs": False,
+                 "capabilities": ["songs"]},
+            ],
+        }
+
+    async def fake_audio_status():
+        return {
+            "voice_clone": {"static_online": False, "online": True},
+            "music_generation": {"static_online": False, "online": False},
+        }
+
+    import audio_engines
+    monkeypatch.setattr(main, "pool_status", fake_pool_status)
+    monkeypatch.setattr(audio_engines, "audio_engines_status", fake_audio_status)
     response = client.get("/api/capabilities")
     assert response.status_code == 200
     payload = response.json()
     assert payload["manager"] == "online"
     assert payload["online_workers"] == 2
+    assert payload["ready_workers"] == 2
     assert payload["workers_by_capability"]["faceswap-image"] == 1
     assert payload["workers_by_capability"]["voice"] == 1
     assert payload["workers_by_capability"]["songs"] == 0
@@ -1089,9 +1105,19 @@ def test_shorts_render_api_rejects_non_utf8_subtitles(monkeypatch):
 
 def test_manager_capabilities_reports_local_voice_effects_without_clone_worker(monkeypatch):
     monkeypatch.delenv("API_KEY", raising=False)
-    monkeypatch.setattr(main, "registry_status", lambda: {
-        "registered": 0, "online": 0, "workers": [],
-    })
+
+    async def empty_pool():
+        return {"configured": 0, "workers": []}
+
+    async def no_audio_engines():
+        return {
+            "voice_clone": {"static_online": False, "online": False},
+            "music_generation": {"static_online": False, "online": False},
+        }
+
+    import audio_engines
+    monkeypatch.setattr(main, "pool_status", empty_pool)
+    monkeypatch.setattr(audio_engines, "audio_engines_status", no_audio_engines)
     monkeypatch.setattr(main.shutil, "which", lambda executable: (
         "/usr/bin/ffmpeg" if executable == "ffmpeg" else None
     ))
@@ -1105,14 +1131,20 @@ def test_manager_capabilities_reports_local_voice_effects_without_clone_worker(m
 
 
 def test_capabilities_distinguish_voice_effects_from_voice_clone(monkeypatch):
+    async def empty_pool():
+        return {"configured": 0, "workers": []}
+
+    async def no_audio_engines():
+        return {
+            "voice_clone": {"static_online": False, "online": False},
+            "music_generation": {"static_online": False, "online": False},
+        }
+
+    import audio_engines
+    monkeypatch.setattr(main, "pool_status", empty_pool)
+    monkeypatch.setattr(audio_engines, "audio_engines_status", no_audio_engines)
     monkeypatch.setattr(
-        main,
-        "registry_status",
-        lambda: {"registered": 0, "online": 0, "workers": []},
-    )
-    monkeypatch.setattr(
-        main.shutil,
-        "which",
+        main.shutil, "which",
         lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
     )
     monkeypatch.setattr(main.face_swap_engine, "is_available", lambda: False)

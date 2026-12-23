@@ -6,6 +6,7 @@ on:
     paths:
       - "deploy/oci-always-free/**"
       - ".github/workflows/oci-free-host-validate.yml"
+      - ".github/workflows/deploy-persistent-media-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -29,3 +30,19 @@ jobs:
       - name: Validate configuration
         working-directory: deploy/oci-always-free
         run: terraform validate
+      - name: Validate cloud-init and deployment workflow YAML
+        run: |
+          python -m pip install --quiet PyYAML
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          for path in (
+              Path("deploy/oci-always-free/cloud-init.yaml"),
+              Path(".github/workflows/deploy-persistent-media-worker.yml"),
+          ):
+              parsed = yaml.safe_load(path.read_text())
+              assert isinstance(parsed, dict), f"{path} must contain a YAML mapping"
+              print(f"YAML syntax OK: {path}")
+          cloud = yaml.safe_load(Path("deploy/oci-always-free/cloud-init.yaml").read_text())
+          assert cloud.get("runcmd"), "cloud-init runcmd must not be empty"
+          PY

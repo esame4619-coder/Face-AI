@@ -1,0 +1,25 @@
+services:
+  media-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.media-worker
+    image: general-ai-media-worker:stable
+    container_name: general-ai-media-worker
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: "8000"
+      MANAGER_URL: "https://general-ai-control-plane.esam1905.workers.dev"
+      WORKER_NAME: "${WORKER_NAME:-general-ai-media-01}"
+      PUBLIC_WORKER_URL: "${PUBLIC_WORKER_URL:?A stable HTTPS origin is required; temporary tunnels are not supported}"
+      WORKER_REGISTRATION_TOKEN: "${WORKER_REGISTRATION_TOKEN:?Set the manager registration secret}"
+      WORKER_API_KEY: "${WORKER_API_KEY:?Set a distinct long random worker API key}"
+      WORKER_DAILY_JOBS: "${WORKER_DAILY_JOBS:-100}"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=5)); assert d.get('status') == 'online' and d.get('engine_available') is True"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+    stop_grace_period: 30s

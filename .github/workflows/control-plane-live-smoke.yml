@@ -1,0 +1,45 @@
+name: General AI Control Plane Live Smoke
+
+on:
+  push:
+    branches: [infra/general-ai-agent-foundation]
+    paths:
+      - ".github/workflows/control-plane-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manager-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve manager from public discovery
+        id: discovery
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/esame4619-coder/Face-AI/feature/shorts-studio-research/backend-discovery.json" \
+            -o /tmp/backend-discovery.json
+          MANAGER_URL="$(python -c 'import json; print(json.load(open("/tmp/backend-discovery.json"))["manager_url"])')"
+          case "$MANAGER_URL" in
+            https://*.workers.dev) ;;
+            *) echo "::error::Discovery did not return an approved HTTPS workers.dev URL"; exit 1 ;;
+          esac
+          echo "manager_url=$MANAGER_URL" >> "$GITHUB_OUTPUT"
+      - name: Verify live manager health
+        env:
+          MANAGER_URL: ${{ steps.discovery.outputs.manager_url }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            "$MANAGER_URL/health" -o /tmp/manager-health.json
+          python - <<'PY'
+          import json
+          data = json.load(open("/tmp/manager-health.json"))
+          assert data.get("status") == "online", data
+          assert data.get("manager") == "Cloudflare Durable Control Plane", data
+          assert data.get("persistent_registry") is True, data
+          print("Live control-plane health verified.")
+          PY

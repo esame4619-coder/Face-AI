@@ -1,8 +1,16 @@
 name: OCI Always Free Host - Validate Only
+
 on:
+  push:
+    branches: [infra/general-ai-agent-foundation]
+    paths:
+      - "deploy/oci-always-free/**"
+      - ".github/workflows/oci-free-host-validate.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   terraform-validate:
     runs-on: ubuntu-latest

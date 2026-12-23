@@ -107,7 +107,7 @@ async def api_capabilities(_auth: None = Depends(verify_api_key)):
                 "faceswap_image": bool(counts["faceswap-image"] or face_swap_engine.is_available()),
                 "faceswap_video": bool(counts["faceswap-video"] or face_swap_engine.is_available()),
                 "voice_clone": counts["voice"] > 0,
-                "voice_effects": counts["voice"] > 0,
+                "voice_effects": shutil.which("ffmpeg") is not None,
                 "music_generation": counts["songs"] > 0,
                 "image_enhance": bool(counts["enhance"] or ai_enhance_available()),
                 "shorts_render": shutil.which("ffmpeg") is not None,

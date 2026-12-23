@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
-          printf '%s\\n' "$OCI_SSH_PRIVATE_KEY" > ~/.ssh/general-ai-oci
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" > ~/.ssh/general-ai-oci
           chmod 600 ~/.ssh/general-ai-oci
-          printf '%s\\n' "$OCI_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$OCI_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Deploy worker and persistent HTTPS gateway
         env:
@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           SSH_USER="${OCI_SSH_USER:-opc}"
-          ENV_B64="$(printf 'WORKER_DOMAIN=%s\\nWORKER_REGISTRATION_TOKEN=%s\\nWORKER_API_KEY=%s\\n' "$WORKER_DOMAIN" "$WORKER_REGISTRATION_TOKEN" "$WORKER_API_KEY" | base64 -w0)"
+          ENV_B64="$(printf 'WORKER_DOMAIN=%s\nWORKER_REGISTRATION_TOKEN=%s\nWORKER_API_KEY=%s\n' "$WORKER_DOMAIN" "$WORKER_REGISTRATION_TOKEN" "$WORKER_API_KEY" | base64 -w0)"
           ssh -i ~/.ssh/general-ai-oci "$SSH_USER@$OCI_HOST" \
             "sudo test -d /opt/general-ai/Face-AI && sudo git -C /opt/general-ai/Face-AI fetch origin infra/general-ai-agent-foundation && sudo git -C /opt/general-ai/Face-AI checkout -f FETCH_HEAD && printf '%s' '$ENV_B64' | sudo base64 -d | sudo tee /opt/general-ai/Face-AI/.env >/dev/null && sudo chmod 600 /opt/general-ai/Face-AI/.env && cd /opt/general-ai/Face-AI && sudo docker compose -f docker-compose.media-worker.yml up -d --build"
       - name: Verify public worker health and capabilities

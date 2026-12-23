@@ -1,0 +1,76 @@
+name: Deploy Persistent General AI Media Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: general-ai-persistent-media-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: oci-worker-production
+    steps:
+      - name: Validate deployment settings
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          WORKER_DOMAIN: ${{ vars.WORKER_DOMAIN }}
+          WORKER_REGISTRATION_TOKEN: ${{ secrets.WORKER_REGISTRATION_TOKEN }}
+          WORKER_API_KEY: ${{ secrets.WORKER_API_KEY }}
+        run: |
+          set -euo pipefail
+          for name in OCI_HOST OCI_SSH_PRIVATE_KEY OCI_SSH_KNOWN_HOSTS WORKER_DOMAIN WORKER_REGISTRATION_TOKEN WORKER_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required protected environment value: $name"
+              exit 1
+            fi
+          done
+      - name: Configure strict SSH
+        env:
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\\n' "$OCI_SSH_PRIVATE_KEY" > ~/.ssh/general-ai-oci
+          chmod 600 ~/.ssh/general-ai-oci
+          printf '%s\\n' "$OCI_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+      - name: Deploy worker and persistent HTTPS gateway
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_USER: ${{ vars.OCI_SSH_USER }}
+          WORKER_DOMAIN: ${{ vars.WORKER_DOMAIN }}
+          WORKER_REGISTRATION_TOKEN: ${{ secrets.WORKER_REGISTRATION_TOKEN }}
+          WORKER_API_KEY: ${{ secrets.WORKER_API_KEY }}
+        run: |
+          set -euo pipefail
+          SSH_USER="${OCI_SSH_USER:-opc}"
+          ENV_B64="$(printf 'WORKER_DOMAIN=%s\\nWORKER_REGISTRATION_TOKEN=%s\\nWORKER_API_KEY=%s\\n' "$WORKER_DOMAIN" "$WORKER_REGISTRATION_TOKEN" "$WORKER_API_KEY" | base64 -w0)"
+          ssh -i ~/.ssh/general-ai-oci "$SSH_USER@$OCI_HOST" \
+            "sudo test -d /opt/general-ai/Face-AI && sudo git -C /opt/general-ai/Face-AI fetch origin infra/general-ai-agent-foundation && sudo git -C /opt/general-ai/Face-AI checkout -f FETCH_HEAD && printf '%s' '$ENV_B64' | sudo base64 -d | sudo tee /opt/general-ai/Face-AI/.env >/dev/null && sudo chmod 600 /opt/general-ai/Face-AI/.env && cd /opt/general-ai/Face-AI && sudo docker compose -f docker-compose.media-worker.yml up -d --build"
+      - name: Verify public worker health and capabilities
+        env:
+          WORKER_DOMAIN: ${{ vars.WORKER_DOMAIN }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "https://$WORKER_DOMAIN/health" -o /tmp/worker-health.json; then
+              break
+            fi
+            sleep 10
+          done
+          python - <<'PY'
+          import json
+          data = json.load(open("/tmp/worker-health.json"))
+          assert data.get("status") == "online", data
+          assert data.get("engine_available") is True, data
+          print("Persistent media worker health: online")
+          PY
+          curl --fail --silent --show-error "https://$WORKER_DOMAIN/api/capabilities"

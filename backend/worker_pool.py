@@ -206,6 +206,7 @@ async def pool_status() -> dict[str, Any]:
         accepting = state == "active" and online and quota_ok
         return {
             "name": worker["name"],
+            "capabilities": list(worker["capabilities"]),
             "online": online,
             "health_state": "healthy" if online else "unreachable",
             "jobs_used_today": used,

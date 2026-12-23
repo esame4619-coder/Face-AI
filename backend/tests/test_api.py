@@ -629,7 +629,7 @@ def test_audio_engine_status_does_not_claim_unconfigured_engines_are_online(monk
     monkeypatch.delenv("ACESTEP_URL", raising=False)
     response = client.get("/api/audio-engines/status")
     assert response.status_code == 200
-    empty_status = {"configured": False, "online": False,
+    empty_status = {"configured": False, "online": False, "static_online": False,
                     "dynamic_workers_available": False,
                     "dynamic_workers_online": 0,
                     "dynamic_workers_registered": 0}

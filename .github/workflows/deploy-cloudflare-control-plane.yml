@@ -54,6 +54,19 @@ jobs:
             exit 1
           fi
           echo "manager_url=$MANAGER_URL" >> "$GITHUB_OUTPUT"
+      - name: Verify deployed manager health and authenticated registry
+        env:
+          MANAGER_URL: ${{ steps.deploy.outputs.manager_url }}
+          MANAGER_KEY: ${{ secrets.GENERAL_AI_MANAGER_API_KEY }}
+        run: |
+          set -euo pipefail
+          HEALTH="$(curl --fail --silent --show-error --max-time 20 "$MANAGER_URL/health")"
+          echo "$HEALTH" | jq -e '.status == "online" and .persistent_registry == true' >/dev/null
+          CAPABILITIES="$(curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $MANAGER_KEY" "$MANAGER_URL/api/capabilities")"
+          echo "$CAPABILITIES" | jq -e '.manager == "online" and (.tools | type == "object")' >/dev/null
+          POOL="$(curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $MANAGER_KEY" "$MANAGER_URL/pool/status")"
+          echo "$POOL" | jq -e '(.configured | type == "number") and (.ready_active | type == "number")' >/dev/null
+          echo "Manager health: online; registered workers: $(echo "$CAPABILITIES" | jq -r '.registered_workers'); live workers: $(echo "$CAPABILITIES" | jq -r '.online_workers'); ready workers: $(echo "$POOL" | jq -r '.ready_active')"
       - name: Publish stable manager discovery URL
         env:
           MANAGER_URL: ${{ steps.deploy.outputs.manager_url }}

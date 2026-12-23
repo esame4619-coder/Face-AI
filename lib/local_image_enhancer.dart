@@ -28,8 +28,8 @@ Uint8List enhanceImageOffline(Uint8List input) {
     3000 / adjusted.width,
     3000 / adjusted.height,
   ].reduce((a, b) => a < b ? a : b);
-  final width = (adjusted.width * scale).round().clamp(1, 3000);
-  final height = (adjusted.height * scale).round().clamp(1, 3000);
+  final width = (adjusted.width * scale).round().clamp(1, 3000).toInt();
+  final height = (adjusted.height * scale).round().clamp(1, 3000).toInt();
   final output = (width == adjusted.width && height == adjusted.height)
       ? adjusted
       : img.copyResize(adjusted, width: width, height: height);

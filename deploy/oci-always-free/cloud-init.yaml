@@ -1,0 +1,13 @@
+#cloud-config
+package_update: true
+packages:
+  - git
+  - curl
+  - dnf-plugins-core
+runcmd:
+  - [ bash, -lc, "dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo" ]
+  - [ bash, -lc, "dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin" ]
+  - [ systemctl, enable, --now, docker ]
+  - [ install, -d, -m, "0755", /opt/general-ai ]
+  - [ bash, -lc, "if [ ! -d /opt/general-ai/Face-AI/.git ]; then git clone --depth 1 --branch infra/general-ai-agent-foundation https://github.com/esame4619-coder/Face-AI.git /opt/general-ai/Face-AI; else git -C /opt/general-ai/Face-AI fetch origin infra/general-ai-agent-foundation && git -C /opt/general-ai/Face-AI checkout -f FETCH_HEAD; fi" ]
+  - [ bash, -lc, "printf '%s\\n' 'Host bootstrap complete. Deployment waits for protected GitHub Actions secrets and stable DNS.' > /opt/general-ai/BOOTSTRAP-STATUS.txt" ]

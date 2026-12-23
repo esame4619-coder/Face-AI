@@ -30,6 +30,9 @@ data "oci_core_images" "oracle_linux_aarch64" {
 }
 
 resource "oci_core_virtual_network" "general_ai" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id = var.compartment_ocid
   display_name   = "general-ai-free-vcn"
   cidr_block     = "10.42.0.0/16"
@@ -37,6 +40,9 @@ resource "oci_core_virtual_network" "general_ai" {
 }
 
 resource "oci_core_internet_gateway" "general_ai" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_virtual_network.general_ai.id
   display_name   = "general-ai-free-igw"
@@ -44,6 +50,9 @@ resource "oci_core_internet_gateway" "general_ai" {
 }
 
 resource "oci_core_route_table" "general_ai" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_virtual_network.general_ai.id
   display_name   = "general-ai-free-routes"
@@ -55,6 +64,9 @@ resource "oci_core_route_table" "general_ai" {
 }
 
 resource "oci_core_security_list" "general_ai" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id = var.compartment_ocid
   vcn_id         = oci_core_virtual_network.general_ai.id
   display_name   = "general-ai-worker-security"
@@ -89,6 +101,9 @@ resource "oci_core_security_list" "general_ai" {
 }
 
 resource "oci_core_subnet" "general_ai" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id             = var.compartment_ocid
   vcn_id                     = oci_core_virtual_network.general_ai.id
   display_name               = "general-ai-public-subnet"
@@ -100,6 +115,9 @@ resource "oci_core_subnet" "general_ai" {
 }
 
 resource "oci_core_instance" "media_worker" {
+  lifecycle {
+    prevent_destroy = true
+  }
   compartment_id      = var.compartment_ocid
   availability_domain = data.oci_identity_availability_domains.ads.availability_domains[0].name
   display_name        = "general-ai-media-worker"

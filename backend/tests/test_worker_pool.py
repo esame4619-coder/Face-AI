@@ -257,6 +257,23 @@ def test_daily_quota_reservation_is_atomic_under_concurrency(tmp_path, monkeypat
     assert sum(results) == limit
     assert worker_pool._used_today("shared-worker") == limit
 
+def test_daily_quota_reservation_is_atomic_across_processes(tmp_path, monkeypatch):
+    """Separate manager processes cannot over-reserve one worker's SQLite quota."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "multiprocess-quota.sqlite3"))
+    limit = 5
+    attempts = 24
+    with ProcessPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(
+            worker_pool._try_reserve_job,
+            ["shared-process-worker"] * attempts,
+            [limit] * attempts,
+        ))
+
+    assert sum(results) == limit
+    assert worker_pool._used_today("shared-process-worker") == limit
+
 
 
 def test_video_detection_dispatch_fails_over_without_spending_job_quota(monkeypatch, tmp_path):

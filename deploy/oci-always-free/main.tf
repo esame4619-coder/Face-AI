@@ -55,7 +55,7 @@ resource "oci_core_security_list" "general_ai" {
   }
   ingress_security_rules {
     protocol = "6"
-    source   = "0.0.0.0/0"
+    source   = var.ssh_ingress_cidr
     tcp_options {
       min = 22
       max = 22

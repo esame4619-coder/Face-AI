@@ -77,40 +77,57 @@ async def health():
 
 @app.get("/api/capabilities")
 async def api_capabilities(_auth: None = Depends(verify_api_key)):
-    """Expose real manager and worker readiness without leaking worker URLs or keys."""
+    """Report workers that are healthy, in rotation, and have quota to accept jobs."""
     try:
-        registry = registry_status()
-        online_workers = [worker for worker in registry["workers"] if worker["online"]]
+        pool = await pool_status()
+        configured_workers = pool["workers"]
+        online_workers = [worker for worker in configured_workers if worker["online"]]
+        ready_workers = [worker for worker in configured_workers if worker["accepting_new_jobs"]]
+        capabilities = (
+            "faceswap-image", "faceswap-video", "video-detect",
+            "enhance", "voice", "songs", "shorts",
+        )
         counts = {
-            capability: sum(capability in worker["capabilities"] for worker in online_workers)
-            for capability in (
-                "faceswap-image", "faceswap-video", "video-detect",
-                "enhance", "voice", "songs", "shorts",
-            )
+            capability: sum(capability in worker["capabilities"] for worker in ready_workers)
+            for capability in capabilities
         }
+        # Static audio workers are probed independently; dynamic workers are
+        # counted above only when healthy, active in rotation, and quota-ready.
+        from audio_engines import audio_engines_status
+        audio_status = await audio_engines_status()
+        voice_static_online = bool(audio_status["voice_clone"].get("static_online"))
+        music_static_online = bool(audio_status["music_generation"].get("static_online"))
         try:
             capacity = min(256, max(1, int(os.getenv("MAX_REGISTERED_WORKERS", "64"))))
         except (TypeError, ValueError, OverflowError):
             capacity = 64
+        local_ffmpeg = shutil.which("ffmpeg") is not None
+        local_facefusion = face_swap_engine.is_available()
+        local_enhance = ai_enhance_available()
         return {
             "manager": "online",
-            "registered_workers": registry["registered"],
-            "online_workers": registry["online"],
+            "registered_workers": pool["configured"],
+            "online_workers": len(online_workers),
+            "ready_workers": len(ready_workers),
             "worker_capacity": capacity,
             "workers_by_capability": counts,
             "local_engines": {
-                "facefusion": face_swap_engine.is_available(),
-                "enhance": ai_enhance_available(),
-                "ffmpeg": shutil.which("ffmpeg") is not None,
+                "facefusion": local_facefusion,
+                "enhance": local_enhance,
+                "ffmpeg": local_ffmpeg,
             },
             "tools": {
-                "faceswap_image": bool(counts["faceswap-image"] or face_swap_engine.is_available()),
-                "faceswap_video": bool(counts["faceswap-video"] or face_swap_engine.is_available()),
-                "voice_clone": counts["voice"] > 0,
-                "voice_effects": shutil.which("ffmpeg") is not None,
-                "music_generation": counts["songs"] > 0,
-                "image_enhance": bool(counts["enhance"] or ai_enhance_available()),
-                "shorts_render": shutil.which("ffmpeg") is not None,
+                "faceswap_image": bool(counts["faceswap-image"] or local_facefusion),
+                "faceswap_video": bool(counts["faceswap-video"] or local_facefusion),
+                "voice_clone": bool(counts["voice"] or voice_static_online),
+                "voice_effects": local_ffmpeg,
+                "music_generation": bool(counts["songs"] or music_static_online),
+                "image_enhance": bool(counts["enhance"] or local_enhance),
+                "shorts_render": bool(counts["shorts"] or local_ffmpeg),
+            },
+            "audio_engines": {
+                "voice_clone": audio_status["voice_clone"],
+                "music_generation": audio_status["music_generation"],
             },
         }
     except Exception:

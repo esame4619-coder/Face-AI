@@ -50,5 +50,6 @@ def test_all_dynamic_audio_and_media_notebooks_use_stable_manager_discovery():
     assert "time.sleep(45)" in media
     assert "ipywidgets" not in media
     assert "from IPython.display" not in media
+    assert "أدوات واجهة إضافية" in media
     assert "registration_token=getpass(" in media
     assert "WORKER_API_KEY = secrets.token_urlsafe(32)" in media

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import secrets
+import shutil
 import tempfile
 import subprocess
 from pathlib import Path
@@ -100,7 +101,7 @@ async def api_capabilities(_auth: None = Depends(verify_api_key)):
             "local_engines": {
                 "facefusion": face_swap_engine.is_available(),
                 "enhance": ai_enhance_available(),
-                "ffmpeg": True,
+                "ffmpeg": shutil.which("ffmpeg") is not None,
             },
             "tools": {
                 "faceswap_image": bool(counts["faceswap-image"] or face_swap_engine.is_available()),
@@ -109,7 +110,7 @@ async def api_capabilities(_auth: None = Depends(verify_api_key)):
                 "voice_effects": counts["voice"] > 0,
                 "music_generation": counts["songs"] > 0,
                 "image_enhance": bool(counts["enhance"] or ai_enhance_available()),
-                "shorts_render": True,
+                "shorts_render": shutil.which("ffmpeg") is not None,
             },
         }
     except Exception:

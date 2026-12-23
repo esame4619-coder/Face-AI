@@ -10,6 +10,7 @@ on:
       - "backend/requirements.txt"
       - "backend/tests/test_media_worker.py"
       - "docker-compose.media-worker.yml"
+      - "docs/GENERAL_AI_ROOT_ARCHITECTURE.md"
       - ".github/workflows/persistent-media-worker.yml"
   workflow_dispatch:
 

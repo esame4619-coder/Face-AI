@@ -253,3 +253,27 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker Pool multi-process quota coverage — 2026-12-23
+- Isolated branch: `agent/worker-pool-process-concurrency-20261223`; PR #29 targets `feature/shorts-studio-research` only. Latest test commit before this checkpoint: `66e9962d1fad12dcc294b0367d29b4f145084c41`.
+- Added `test_daily_quota_reservation_is_atomic_across_processes` to `backend/tests/test_worker_pool.py`: 24 reservation attempts across 8 processes share one SQLite database; exactly 5 reservations should succeed.
+- Existing thread-level concurrency and manager-module reload persistence tests remain in place. This is additional process-level coverage, not a production code change.
+- Validation: source diff fetched and inspected. No local Python runner is available in this connector execution. No GitHub Actions run has appeared for the new branch commit; do not claim pytest passed.
+- Backend API Tests runs #365 (ID 51034606766) and #366 (ID 51034615881) are completed failures, but the GitHub integration returns zero jobs for both. Exact failing step and logs remain unavailable; no cause is inferred.
+- `.gitignore` on the development branch ignores Python caches and pytest artifacts, but still lacks `.dart_tool/` and `build/`. Existing open PRs #8 and #14 already address generated Flutter artifacts; avoid duplicating their changes.
+- Next: obtain Actions job logs through GitHub UI/API access that exposes job records; run the focused Worker Pool tests and full backend suite; then continue dynamic registry TTL, capability/quota routing, failover, no-worker, and six-tool API contract coverage. No real inference has been tested in this task.
+
+
+## Worker Pool recovery and full backend validation — 2026-12-23
+- Branch: `agent/worker-pool-process-concurrency-20261223`; PR #29 targets `feature/shorts-studio-research`. Latest verified test commit: `13a5d4f7e19b61a7a4cae1bf9df626ac4c85aedc`.
+- Restored backend CI for isolated agent branches by adding `agent/**` to the existing push trigger in `.github/workflows/backend-tests.yml`. This is branch-scoped CI only; no repository permissions or secrets changed.
+- Added `test_expired_worker_recovers_after_authenticated_heartbeat` to `backend/tests/test_worker_registry.py`: an expired worker is excluded, an unauthorized heartbeat does not restore it, and a valid authenticated heartbeat makes it eligible again.
+- Actions run #424 (ID 51327202060) completed successfully: Compose config validation, FFmpeg install, dependency install, Python compilation, and full `pytest -q`: **143 passed, 1 warning, 16 subtests passed in 2.45s**. This run includes the multi-process quota test but predates the TTL recovery test commit.
+- Actions run #425 (ID 51327237071), on commit `13a5d4f7...`, completed successfully with the same pipeline and full `pytest -q`: **144 passed, 1 warning, 16 subtests passed in 1.67s**. This run includes the process-concurrency and authenticated TTL-recovery tests.
+- Retrieved and inspected the actual job logs for runs #424 and #425. The pytest summary is present in the logs; no inference is claimed.
+- Earlier Backend API Tests runs #365/#366 still expose empty job lists through the GitHub integration, so their original failure logs remain unavailable. Fresh runs #424/#425 now provide successful full-suite validation on the isolated agent branch.
+- Worker Pool coverage present and passing in #425 includes thread and process quota atomicity, SQLite usage persistence, dynamic registration/capability filtering, quota-aware failover/refunds, unhealthy-worker handover, no-worker/out-of-window cases, status coverage, and bounded status probes. Registry coverage includes stale TTL exclusion, authenticated heartbeat recovery, authorization, capability validation, persistence, and secret non-disclosure.
+- Six-tool contract review: image face swap `/api/faceswap`; video face detection/swap `/api/video-faces` and `/api/faceswap-video`; voice cloning `/api/voice-clone` via Chatterbox; voice effects `/api/change-voice` via local FFmpeg pitch/EQ (not cloning); song generation via ACE-Step; image enhancement `/api/enhance` with worker/EDSR/Pillow fallback. Tests cover their API validation and mocked worker dispatch contracts.
+- Not tested: real FaceFusion, Chatterbox, or ACE-Step model inference; no live worker was registered during these CI runs. API/dispatch contract tests use mocks. No deployment or Android end-to-end session was run.
+- Next: inspect PR #29 checks on the base branch, continue targeted inference contract hardening where tests expose gaps, and preserve all changes on isolated branches pending owner review. Do not merge.

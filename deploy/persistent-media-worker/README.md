@@ -13,33 +13,34 @@ libraries. On startup it registers with the stable Cloudflare control plane
 and sends a heartbeat every 45 seconds. The manager health-probes the worker
 before dispatching jobs.
 
-## Requirements
+## Persistent HTTPS ingress
 
-- Persistent Linux host with Docker Compose.
-- Stable public HTTPS origin for the worker. The Compose service binds to
-  loopback; terminate TLS with a persistent reverse proxy.
+The Compose stack includes a pinned Caddy gateway. Caddy obtains and renews a
+public TLS certificate automatically and proxies HTTPS traffic to the worker.
+No temporary tunnel is used.
+
+The persistent host must have:
+- Docker Engine and Docker Compose.
+- A stable public IP and a DNS A record pointing `WORKER_DOMAIN` to that IP.
+- Inbound TCP ports 80 and 443 open in the host firewall and cloud network rules.
 - Manager registration secret and a distinct worker API key.
-- Enough disk, memory, and CPU for the media limits.
 
-Temporary tunnel URLs are deliberately not supported. This configuration does
-not create a paid cloud resource and has no paid fallback.
+## Start
 
-## Start on an already provisioned host
-
-Copy `.env.example` to `.env`, fill the values on the host, then run:
+Copy `.env.example` to `.env`, set the domain and secrets, then run:
 
 ```sh
 docker compose -f docker-compose.media-worker.yml up -d --build
 docker compose -f docker-compose.media-worker.yml logs -f media-worker
 ```
 
-Verify the HTTPS `/health` endpoint and then inspect the manager's authenticated
-`/pool/registry` and `/api/capabilities`. Local health alone does not prove
-manager registration or successful inference.
+Verify `https://$WORKER_DOMAIN/health`, then inspect the manager's authenticated
+`/pool/registry` and `/api/capabilities`. A local health check alone does not
+prove manager registration or successful inference.
 
 ## Provisioning boundary
 
-The repository currently has no verified persistent VM, OCI tenancy credentials,
-network/subnet identifiers, SSH public key, or stable domain/TLS origin. This
-worker package prepares the service but does not claim a VM has been created.
+The repository does not yet contain verified persistent-host credentials,
+network identifiers, or a confirmed free VM allocation. This stack configures
+the service and HTTPS ingress but does not claim a cloud VM has been created.
 It must not fall back to Colab, trycloudflare, or paid infrastructure.

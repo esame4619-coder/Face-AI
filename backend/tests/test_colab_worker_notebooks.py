@@ -37,11 +37,16 @@ def test_all_dynamic_audio_and_media_notebooks_use_stable_manager_discovery():
     chatterbox = _notebook_source("deploy/Chatterbox-Arabic-Colab-Worker.ipynb")
     music = _notebook_source("deploy/ACE-Step-Music-Colab-Worker.ipynb")
     media = _notebook_source("deploy/General-AI-FFmpeg-Media-Worker.ipynb")
+    facefusion = _notebook_source("deploy/Face-AI-Colab-Temporary-Server.ipynb")
 
     discovery = "feature/shorts-studio-research/backend-discovery.json"
     assert discovery in chatterbox
     assert discovery in music
     assert discovery in media
+    assert discovery in facefusion
+    assert "capabilities': ['faceswap-image','faceswap-video','video-detect','enhance']" in facefusion
+    assert "registration_token = getpass(" in facefusion
+    assert "AI-Studio-Manager-Colab" not in facefusion
     assert "capabilities':['voice']" in chatterbox
     assert "capabilities':['songs']" in music
     assert "capabilities':['voice-effects','shorts']" in media

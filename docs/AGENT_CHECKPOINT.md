@@ -253,3 +253,13 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker Pool multi-process quota coverage — 2026-12-23
+- Isolated branch: `agent/worker-pool-process-concurrency-20261223`; PR #29 targets `feature/shorts-studio-research` only. Latest test commit before this checkpoint: `66e9962d1fad12dcc294b0367d29b4f145084c41`.
+- Added `test_daily_quota_reservation_is_atomic_across_processes` to `backend/tests/test_worker_pool.py`: 24 reservation attempts across 8 processes share one SQLite database; exactly 5 reservations should succeed.
+- Existing thread-level concurrency and manager-module reload persistence tests remain in place. This is additional process-level coverage, not a production code change.
+- Validation: source diff fetched and inspected. No local Python runner is available in this connector execution. No GitHub Actions run has appeared for the new branch commit; do not claim pytest passed.
+- Backend API Tests runs #365 (ID 51034606766) and #366 (ID 51034615881) are completed failures, but the GitHub integration returns zero jobs for both. Exact failing step and logs remain unavailable; no cause is inferred.
+- `.gitignore` on the development branch ignores Python caches and pytest artifacts, but still lacks `.dart_tool/` and `build/`. Existing open PRs #8 and #14 already address generated Flutter artifacts; avoid duplicating their changes.
+- Next: obtain Actions job logs through GitHub UI/API access that exposes job records; run the focused Worker Pool tests and full backend suite; then continue dynamic registry TTL, capability/quota routing, failover, no-worker, and six-tool API contract coverage. No real inference has been tested in this task.

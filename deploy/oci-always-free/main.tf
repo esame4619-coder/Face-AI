@@ -20,6 +20,15 @@ data "oci_identity_availability_domains" "ads" {
   compartment_id = var.tenancy_ocid
 }
 
+data "oci_core_images" "oracle_linux_aarch64" {
+  compartment_id           = var.compartment_ocid
+  operating_system         = "Oracle Linux"
+  operating_system_version = "9"
+  shape                    = "VM.Standard.A1.Flex"
+  sort_by                  = "TIMECREATED"
+  sort_order               = "DESC"
+}
+
 resource "oci_core_virtual_network" "general_ai" {
   compartment_id = var.compartment_ocid
   display_name   = "general-ai-free-vcn"
@@ -101,7 +110,7 @@ resource "oci_core_instance" "media_worker" {
   }
   source_details {
     source_type             = "image"
-    source_id               = var.image_ocid
+    source_id               = data.oci_core_images.oracle_linux_aarch64.images[0].id
     boot_volume_size_in_gbs = 50
   }
   create_vnic_details {
@@ -111,6 +120,7 @@ resource "oci_core_instance" "media_worker" {
   }
   metadata = {
     ssh_authorized_keys = var.ssh_public_key
+    user_data           = base64encode(file("${path.module}/cloud-init.yaml"))
   }
   freeform_tags = {
     Project    = "GeneralAI"

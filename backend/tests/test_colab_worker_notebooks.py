@@ -54,6 +54,10 @@ def test_all_dynamic_audio_and_media_notebooks_use_stable_manager_discovery():
     assert "time.sleep(45)" in music
     assert "time.sleep(45)" in media
     assert "ipywidgets" not in chatterbox
+    assert "ipywidgets" not in music
+    assert "registration_token = getpass(" in music
+    assert "API_KEY = secrets.token_urlsafe(32)" in music
+    assert "ACESTEP_URL" not in music
     assert "registration_token = getpass(" in chatterbox
     assert "WORKER_KEY = secrets.token_urlsafe(32)" in chatterbox
     assert "CHATTERBOX_URL" not in chatterbox

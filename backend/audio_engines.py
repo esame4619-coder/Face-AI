@@ -41,17 +41,18 @@ async def _probe_audio_engine(url_name: str, key_name: str) -> dict:
     """Probe an optional remote audio worker without exposing its URL or secret."""
     base_url = os.getenv(url_name, "").strip().rstrip("/")
     if not base_url:
-        return {"configured": False, "online": False}
+        return {"configured": False, "online": False, "static_online": False}
     headers = _auth_headers(key_name)
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.get(base_url + "/health", headers=headers)
             if not response.is_success:
-                return {"configured": True, "online": False}
+                return {"configured": True, "online": False, "static_online": False}
             payload = response.json()
             return {
                 "configured": True,
                 "online": payload.get("status") == "online",
+                "static_online": payload.get("status") == "online",
                 "engine": payload.get("engine") or payload.get("engine_name"),
                 "model_loaded": payload.get("model_loaded"),
                 "device": payload.get("device"),

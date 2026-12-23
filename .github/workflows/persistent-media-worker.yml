@@ -1,0 +1,61 @@
+name: Persistent FFmpeg Worker CI
+
+on:
+  push:
+    branches: [infra/general-ai-agent-foundation]
+    paths:
+      - "backend/media_worker.py"
+      - "backend/shorts_engine.py"
+      - "backend/Dockerfile.media-worker"
+      - "backend/requirements.txt"
+      - "backend/tests/test_media_worker.py"
+      - "docker-compose.media-worker.yml"
+      - ".github/workflows/persistent-media-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: general-ai-persistent-media-worker
+  cancel-in-progress: false
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: infra/general-ai-agent-foundation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pytest
+      - name: Test worker authentication and capability contract
+        env:
+          PYTHONPATH: backend
+        run: pytest -q backend/tests/test_media_worker.py
+      - name: Build isolated CPU-only worker image
+        run: docker build -f backend/Dockerfile.media-worker -t general-ai-media-worker:test backend
+      - name: Container health smoke test
+        run: |
+          docker run -d --name general-ai-media-worker-test -p 127.0.0.1:18000:8000 general-ai-media-worker:test
+          trap 'docker rm -f general-ai-media-worker-test >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/health > /tmp/worker-health.json; then
+              cat /tmp/worker-health.json
+              python -c "import json; d=json.load(open('/tmp/worker-health.json')); assert d['status']=='online' and d['engine_available'] is True"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs general-ai-media-worker-test
+          exit 1

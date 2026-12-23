@@ -221,7 +221,7 @@ export class WorkerRegistry extends DurableObject {
     const status = await Promise.all(workers.map(async (worker) => {
       const [online, used] = await Promise.all([this.probe(worker), this.usedToday(worker.name)]);
       return {
-        name: worker.name, online, health_state: online ? "healthy" : "unreachable",
+        name: worker.name, capabilities: worker.capabilities, online, health_state: online ? "healthy" : "unreachable",
         jobs_used_today: used, daily_jobs_limit: worker.daily_jobs,
         available_by_quota: used < worker.daily_jobs,
         accepting_new_jobs: online && used < worker.daily_jobs,
@@ -238,18 +238,24 @@ export class WorkerRegistry extends DurableObject {
 
   async capabilities() {
     const workers = this.rows();
-    const health = await Promise.all(workers.map(async (worker) => ({
-      worker, online: await this.probe(worker),
-    })));
-    const online = health.filter((item) => item.online).map((item) => item.worker);
+    const health = await Promise.all(workers.map(async (worker) => {
+      const [online, used] = await Promise.all([
+        this.probe(worker), this.usedToday(worker.name),
+      ]);
+      const availableByQuota = used < worker.daily_jobs;
+      return { worker, online, availableByQuota, ready: online && availableByQuota };
+    }));
+    const online = health.filter((item) => item.online);
+    const ready = health.filter((item) => item.ready).map((item) => item.worker);
     const counts = {};
-    for (const cap of CAPABILITIES) counts[cap] = online.filter((w) => w.capabilities.includes(cap)).length;
+    for (const cap of CAPABILITIES) counts[cap] = ready.filter((w) => w.capabilities.includes(cap)).length;
     const tools = {};
     for (const [tool, caps] of Object.entries(TOOL_CAPABILITIES)) tools[tool] = caps.some((cap) => counts[cap] > 0);
     return json({
       manager: "online",
       registered_workers: this.ctx.storage.sql.exec("SELECT COUNT(*) AS n FROM workers WHERE enabled=1").toArray()[0].n,
-      online_workers: online.length, worker_capacity: MAX_WORKERS, workers_by_capability: counts,
+      online_workers: online.length, ready_workers: ready.length,
+      worker_capacity: MAX_WORKERS, workers_by_capability: counts,
       local_engines: { facefusion: false, enhance: false, ffmpeg: false }, tools,
     });
   }
@@ -257,11 +263,35 @@ export class WorkerRegistry extends DurableObject {
   async audioStatus() {
     const voice = this.rows("voice");
     const songs = this.rows("songs");
-    const probeAll = async (items) => Promise.all(items.map(async (w) => ({ name: w.name, online: await this.probe(w) })));
+    const probeAll = async (items) => Promise.all(items.map(async (worker) => {
+      const [online, used] = await Promise.all([
+        this.probe(worker), this.usedToday(worker.name),
+      ]);
+      return {
+        name: worker.name, online, available_by_quota: used < worker.daily_jobs,
+        ready: online && used < worker.daily_jobs,
+      };
+    }));
     const [voiceState, songState] = await Promise.all([probeAll(voice), probeAll(songs)]);
     return json({
-      voice_clone: { configured: voice.length > 0, online: voiceState.some((w) => w.online), dynamic_workers_registered: voice.length, dynamic_workers_online: voiceState.filter((w) => w.online).length, engine: "Chatterbox-Multilingual" },
-      music_generation: { configured: songs.length > 0, online: songState.some((w) => w.online), dynamic_workers_registered: songs.length, dynamic_workers_online: songState.filter((w) => w.online).length, engine: "ACE-Step-1.5" },
+      voice_clone: {
+        configured: voice.length > 0,
+        online: voiceState.some((worker) => worker.online),
+        ready: voiceState.some((worker) => worker.ready),
+        dynamic_workers_registered: voice.length,
+        dynamic_workers_online: voiceState.filter((worker) => worker.online).length,
+        dynamic_workers_ready: voiceState.filter((worker) => worker.ready).length,
+        engine: "Chatterbox-Multilingual",
+      },
+      music_generation: {
+        configured: songs.length > 0,
+        online: songState.some((worker) => worker.online),
+        ready: songState.some((worker) => worker.ready),
+        dynamic_workers_registered: songs.length,
+        dynamic_workers_online: songState.filter((worker) => worker.online).length,
+        dynamic_workers_ready: songState.filter((worker) => worker.ready).length,
+        engine: "ACE-Step-1.5",
+      },
     });
   }
 

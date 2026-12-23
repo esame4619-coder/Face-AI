@@ -176,5 +176,30 @@ class WorkerRegistryTests(unittest.TestCase):
         self.assertEqual(row[0], "face-worker-1")
 
 
+
+    def test_expired_worker_recovers_after_authenticated_heartbeat(self):
+        worker_registry.register_worker(
+            self._payload(name="recoverable-worker", url="https://recoverable.example"),
+            "test-registration-secret",
+        )
+        with worker_registry._connect() as db:
+            db.execute(
+                "UPDATE worker_registry SET last_seen=? WHERE name=?",
+                ("2000-01-01T00:00:00+00:00", "recoverable-worker"),
+            )
+
+        self.assertEqual(worker_registry.registered_workers("faceswap-image"), [])
+        with self.assertRaises(PermissionError):
+            worker_registry.heartbeat_worker("recoverable-worker", "wrong-token")
+        self.assertEqual(worker_registry.registered_workers("faceswap-image"), [])
+
+        worker_registry.heartbeat_worker(
+            "recoverable-worker", "test-registration-secret"
+        )
+        workers = worker_registry.registered_workers("faceswap-image")
+        self.assertEqual([item["name"] for item in workers], ["recoverable-worker"])
+        self.assertEqual(worker_registry.registry_status()["online"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

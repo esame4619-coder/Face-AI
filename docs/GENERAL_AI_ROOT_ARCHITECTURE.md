@@ -109,7 +109,7 @@ Run backend tests, Flutter analyze/tests, Android release build, install APK, an
 - No automatic merge to `main`.
 - No deletion/replacement of the existing six tools.
 
-## 8. Current verified starting point
+## 8. Persistent FFmpeg worker implementation\n- Added a dedicated CPU-only FastAPI worker image at `backend/Dockerfile.media-worker`; it does not install FaceFusion or GPU dependencies.\n- `backend/media_worker.py` serves `voice-effects` and `shorts`, requires a worker API key, self-registers with the stable Cloudflare control plane, and heartbeats every 45 seconds.\n- `docker-compose.media-worker.yml` requires a stable HTTPS origin and registration secret. Temporary tunnels are explicitly unsupported.\n- A CI workflow builds the isolated image and checks its live container health. This validates the image and service contract only; it does not provision a persistent VM or prove a public worker is registered.\n- Deployment remains blocked until a persistent host and stable HTTPS ingress are available. No temporary runtime or paid fallback is permitted.\n\n## 9. Current verified starting point
 - Repository: `esame4619-coder/Face-AI`.
 - Product development branch: `feature/shorts-studio-research`.
 - Existing architecture notes: `docs/AGENT_PLATFORM_PLAN.md`, `docs/AGENT_CHECKPOINT.md`.

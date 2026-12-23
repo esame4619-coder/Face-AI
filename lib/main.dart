@@ -2008,6 +2008,8 @@ class _SettingsPageState extends State<SettingsPage> {
   bool isTesting = false;
   bool isLoadingPool = false;
   bool isLoadingAudioEngines = false;
+  bool isLoadingCapabilities = false;
+  Map<String, dynamic>? capabilitiesStatus;
   Map<String, dynamic>? poolStatus;
   Map<String, dynamic>? audioEngineStatus;
   @override
@@ -2085,6 +2087,32 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => isLoadingPool = false);
     }
   }
+  Future<void> refreshCapabilities() async {
+    final value = await resolveBackendUrl(forceRefresh: true);
+    final uri = value.isEmpty ? null : Uri.tryParse('$value/api/capabilities');
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم يتم اكتشاف مدير المعالجة؛ شغّل دفتر المدير أولًا.')));
+      return;
+    }
+    setState(() => isLoadingCapabilities = true);
+    try {
+      final key = apiKeyController.text.trim();
+      final headers = key.isEmpty ? <String, String>{} : <String, String>{'Authorization': 'Bearer $key'};
+      final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        setState(() => capabilitiesStatus = jsonDecode(response.body) as Map<String, dynamic>);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فحص قدرات المعالجة: ${response.statusCode}')));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فحص قدرات المعالجة: $error')));
+    } finally {
+      if (mounted) setState(() => isLoadingCapabilities = false);
+    }
+  }
+
   Future<void> refreshAudioEngineStatus() async {
     final value = await resolveBackendUrl(forceRefresh: true);
     final uri = value.isEmpty ? null : Uri.tryParse('$value/api/audio-engines/status');
@@ -2144,6 +2172,34 @@ class _SettingsPageState extends State<SettingsPage> {
                     SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingPool ? null : refreshPoolStatus, icon: isLoadingPool ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.hub_outlined), label: const Text('عرض حالة مجموعة السيرفرات'))),
                     const SizedBox(height: 8),
                     SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingAudioEngines ? null : refreshAudioEngineStatus, icon: isLoadingAudioEngines ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.graphic_eq), label: const Text('فحص محركات الصوت والموسيقى'))),
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: isLoadingCapabilities ? null : refreshCapabilities, icon: isLoadingCapabilities ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.fact_check_outlined), label: const Text('فحص جاهزية الأدوات الست'))),
+                    if (capabilitiesStatus != null) ...[
+                      const SizedBox(height: 12),
+                      Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('جاهزية الأدوات على الخادم', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        ...[
+                          ('تبديل الوجوه بالصور', 'faceswap_image'),
+                          ('تبديل الوجوه بالفيديو', 'faceswap_video'),
+                          ('استنساخ الصوت', 'voice_clone'),
+                          ('تغيير الصوت بالمؤثرات', 'voice_effects'),
+                          ('توليد الأغاني', 'music_generation'),
+                          ('تحسين الصور', 'image_enhance'),
+                          ('تركيب فيديوهات Shorts', 'shorts_render'),
+                        ].map((entry) {
+                          final ready = capabilitiesStatus!['tools']?[entry.$2] == true;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(ready ? Icons.check_circle : Icons.pause_circle_outline, color: ready ? Colors.green : Colors.amber),
+                            title: Text(entry.$1),
+                            trailing: Text(ready ? 'جاهز' : 'غير متاح', style: TextStyle(color: ready ? Colors.green : Colors.amber, fontSize: 12)),
+                          );
+                        }),
+                        const Text('الحالة تعكس المحركات المتصلة بالخادم وقت الفحص، ولا تعتبر الأداة جاهزة لمجرد وجود واجهتها.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                      ]))),
+                    ],
                     if (audioEngineStatus != null) ...[
                     const SizedBox(height: 12),
                     Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

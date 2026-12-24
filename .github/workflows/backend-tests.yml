@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
+      - ".github/workflows/backend-contract-tests.yml"
       - "docker-compose.yml"
       - ".env.example"
   workflow_dispatch:

@@ -262,3 +262,5 @@
 - Commit: `39716f7315665d236de0505d65cc02fd816838ad`.
 - Validation: awaiting GitHub Actions for this isolated branch; no test pass is claimed yet.
 - Next task: inspect this branch's Backend API Tests run, fix any reproducible failure, then review whether the same contract should be mirrored in the separate infra branch without changing its history. No live model inference was part of this regression.
+
+- Added `.github/workflows/worker-registry-tests.yml` to run the focused registry regression suite on PRs targeting `feature/shorts-studio-research`; this closes the coverage gap where the general backend workflow does not run on agent PRs. Workflow commit: `e3a39a012b67cdff83b7ab97f2f06579f1b294e8`.

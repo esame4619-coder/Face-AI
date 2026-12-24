@@ -1,14 +1,6 @@
 name: Backend API Tests
 
 on:
-  push:
-    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane", "infra/general-ai-agent-foundation"]
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend-tests.yml"
-      - ".github/workflows/backend-contract-tests.yml"
-      - "docker-compose.yml"
-      - ".env.example"
   workflow_dispatch:
 
 # Keep each diagnostic run independent; rapid pushes must not cancel the

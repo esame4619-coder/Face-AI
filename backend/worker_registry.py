@@ -94,7 +94,10 @@ def _validate(payload):
         raise ValueError("Capabilities must be a non-empty list")
     if any(not isinstance(value, str) for value in raw_capabilities):
         raise ValueError("Capabilities must be strings")
-    capabilities = sorted({value.strip().lower() for value in raw_capabilities})
+    normalized_capabilities = [value.strip().lower() for value in raw_capabilities]
+    if len(set(normalized_capabilities)) != len(normalized_capabilities):
+        raise ValueError("Capabilities must not contain duplicates")
+    capabilities = sorted(normalized_capabilities)
     if not capabilities or any(value not in _ALLOWED_CAPABILITIES for value in capabilities):
         raise ValueError("Unsupported capability")
 

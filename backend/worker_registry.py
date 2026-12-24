@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 _ALLOWED_CAPABILITIES = {
     "faceswap-image", "faceswap-video", "video-detect", "enhance",
-    "voice", "songs", "shorts",
+    "voice", "songs", "shorts", "voice-effects",
 }
 
 

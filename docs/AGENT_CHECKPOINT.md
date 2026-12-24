@@ -253,3 +253,14 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## 2026-12-24 — Worker capability validation regression
+- Working branch: `agent/registry-duplicate-capability-validation-20261224`, based on `feature/shorts-studio-research`.
+- Diagnosed Backend contract CI run #49 (ID 51473983486) on the separate `infra/general-ai-agent-foundation` branch: 152 passed, 1 failed, 15 subtests passed. Failure: `test_rejects_unknown_or_malformed_capabilities` accepted eight duplicate `voice` entries because the registry deduplicated values before rejecting duplicate input.
+- Changed `backend/worker_registry.py` to reject duplicate normalized capabilities before canonicalizing the list. Existing regression test already covers eight duplicate entries.
+- Commit: `39716f7315665d236de0505d65cc02fd816838ad`.
+- Validation: awaiting GitHub Actions for this isolated branch; no test pass is claimed yet.
+- Next task: inspect this branch's Backend API Tests run, fix any reproducible failure, then review whether the same contract should be mirrored in the separate infra branch without changing its history. No live model inference was part of this regression.
+
+- Added `.github/workflows/worker-registry-tests.yml` to run the focused registry regression suite on PRs targeting `feature/shorts-studio-research`; this closes the coverage gap where the general backend workflow does not run on agent PRs. Workflow commit: `e3a39a012b67cdff83b7ab97f2f06579f1b294e8`.

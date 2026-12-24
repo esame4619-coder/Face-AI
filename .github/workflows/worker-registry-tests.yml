@@ -1,0 +1,36 @@
+name: Worker Registry Regression Tests
+
+on:
+  pull_request:
+    branches:
+      - feature/shorts-studio-research
+    paths:
+      - "backend/worker_registry.py"
+      - "backend/tests/test_worker_registry.py"
+      - ".github/workflows/worker-registry-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-registry-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  worker-registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pytest
+      - name: Run worker registry regression tests
+        working-directory: backend
+        env:
+          POOL_DB_PATH: ${{ runner.temp }}/worker-registry-tests.sqlite3
+        run: python -m pytest -q tests/test_worker_registry.py

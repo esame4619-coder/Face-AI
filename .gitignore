@@ -8,3 +8,16 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Flutter and Dart generated artifacts
+.dart_tool/
+.packages
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Build outputs and platform-local generated state
+build/
+**/build/
+android/.gradle/
+android/local.properties

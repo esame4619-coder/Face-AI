@@ -68,6 +68,20 @@ class WorkerRegistryTests(unittest.TestCase):
         self.assertEqual(worker_pool._workers("voice")[0]["name"], "voice-worker")
         self.assertEqual(worker_pool._workers("faceswap-image"), [])
 
+    def test_voice_effects_worker_can_register_and_route(self):
+        worker_registry.register_worker(
+            self._payload(
+                name="media-effects-worker",
+                url="https://media.example",
+                capabilities=["voice-effects", "shorts"],
+            ),
+            "test-registration-secret",
+        )
+        self.assertEqual(
+            worker_pool._workers("voice-effects")[0]["name"],
+            "media-effects-worker",
+        )
+
     def test_rejects_insecure_or_local_worker_urls(self):
         for url in (
             "http://worker.example",

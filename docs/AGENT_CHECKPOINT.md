@@ -253,3 +253,12 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## 2026-12-24 — Flutter artifact ignore hardening
+- Working branch: `agent/flutter-artifact-ignore-20261224`, based on `feature/shorts-studio-research` at `18cd29304ce88c239bb864c6808a3739d45a98b8`.
+- Commit: `9b994a78e70fc2c5b03f1459ccd364e5f8cd56f5`.
+- Changed `.gitignore` to exclude Dart/Flutter caches and generated build/platform state: `.dart_tool/`, `.packages`, `.pub-cache/`, Flutter plugin manifests, `build/`, `**/build/`, `android/.gradle/`, and `android/local.properties`; existing Python cache exclusions retained.
+- Validation: source-level ignore rules reviewed. No Actions run was associated with this commit at checkpoint time; no runtime test result is claimed.
+- Current blockers: no live registered free worker/model weights available in the observed repository evidence; no live FaceFusion, Chatterbox, or ACE-Step inference claimed. PR creation is known to have been blocked by repository policy in earlier runs; this run will attempt only the authorized feature-base PR.
+- Next task: inspect the newest failure in `infra/general-ai-agent-foundation` Backend contract tests run #49, diagnose from job logs, and fix only if it is reproducible and relevant to the feature branch. Keep all changes on isolated `agent/*` branches; never touch `main` or merge.

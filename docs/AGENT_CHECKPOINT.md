@@ -263,3 +263,8 @@
 - Validation: GitHub Actions execution is pending at checkpoint update time; no test pass is claimed until the workflow completes.
 - No application API, feature, secret, permission, billing setting, or user data was changed. No merge was performed.
 - Next: inspect the backend test workflow for this branch commit; if green, retain the test and continue with Worker Pool restart/persistence coverage. If red, inspect the failing job and correct the regression test or underlying code before proceeding.
+
+
+- Follow-up CI improvement: `.github/workflows/backend-tests.yml` now also runs on pull requests targeting `feature/shorts-studio-research` when backend, Compose, example environment, or the workflow itself changes. This closes the prior gap where backend checks ran on selected branch pushes but were absent from the PR checks list.
+- CI workflow commit: `a9cc49b4a71eb8982d5a80b94a533516fc5c8afb`.
+- The workflow did not run on the agent branch push because its prior push filter excluded `agent/**`; the new PR trigger is intended to validate the complete branch after its PR is opened. Exact run result remains pending.

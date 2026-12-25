@@ -253,3 +253,13 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+
+## Cross-process Worker Pool quota regression — 2026-12-25
+- Branch: `agent/worker-pool-cross-process-quota-20261225`, based on `feature/shorts-studio-research` at `18cd29304ce88c239bb864c6808a3739d45a98b8`.
+- Added `test_daily_quota_reservation_is_atomic_across_processes` to `backend/tests/test_worker_pool.py`. It launches 12 independent Python processes against one SQLite database with a quota of 3 and asserts exactly 3 reservations succeed and 9 are rejected.
+- Commit: `adec27a6b446cd3071bed36c17ca961e8d0feb9c`.
+- Validation: GitHub Actions execution is pending at checkpoint update time; no test pass is claimed until the workflow completes.
+- No application API, feature, secret, permission, billing setting, or user data was changed. No merge was performed.
+- Next: inspect the backend test workflow for this branch commit; if green, retain the test and continue with Worker Pool restart/persistence coverage. If red, inspect the failing job and correct the regression test or underlying code before proceeding.

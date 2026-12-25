@@ -270,3 +270,6 @@
 - The workflow did not run on the agent branch push because its prior push filter excluded `agent/**`; the new PR trigger is intended to validate the complete branch after its PR is opened. Exact run result remains pending.
 
 - CI trigger refinement: the backend workflow also runs on pushes to isolated `agent/**` branches. The PR event trigger added above is retained for when the workflow change is present on the base branch. Workflow update commit: `85a5f07978a0f40e2a0121dd6bb2e2515fe8417a`.
+
+- Pull request opened: [#32](https://github.com/esame4619-coder/Face-AI/pull/32), targeting `feature/shorts-studio-research` only. No merge performed.
+- Current validation runs observed: Backend API Tests #51734501597 and #51734522350, plus Manager Docker Build Check #51734501583. All were still in progress at the end of this run; results are intentionally left pending.

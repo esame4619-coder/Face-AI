@@ -268,3 +268,5 @@
 - Follow-up CI improvement: `.github/workflows/backend-tests.yml` now also runs on pull requests targeting `feature/shorts-studio-research` when backend, Compose, example environment, or the workflow itself changes. This closes the prior gap where backend checks ran on selected branch pushes but were absent from the PR checks list.
 - CI workflow commit: `a9cc49b4a71eb8982d5a80b94a533516fc5c8afb`.
 - The workflow did not run on the agent branch push because its prior push filter excluded `agent/**`; the new PR trigger is intended to validate the complete branch after its PR is opened. Exact run result remains pending.
+
+- CI trigger refinement: the backend workflow also runs on pushes to isolated `agent/**` branches. The PR event trigger added above is retained for when the workflow change is present on the base branch. Workflow update commit: `85a5f07978a0f40e2a0121dd6bb2e2515fe8417a`.

@@ -31,9 +31,9 @@ Create a GitHub Environment named `oci-worker-production` and configure required
 - `WORKER_API_KEY`: a distinct long random worker API key.
 
 Add these environment variables:
-- `WORKER_DOMAIN`: stable DNS name with an A record pointing to the VM public IP.
+- `WORKER_DOMAIN`: optional stable DNS name with an A record pointing to the VM public IP. If omitted, deployment derives `<OCI_HOST>.nip.io` automatically, avoiding a separate DNS setup; keep the OCI public IP attached to the instance.
 - `OCI_SSH_USER`: optional; defaults to `opc`.
 
-The manual workflow `Deploy Persistent General AI Media Worker` writes the environment file over strict SSH, builds and starts the CPU-only FFmpeg worker and Caddy HTTPS gateway, then checks the public health and capability endpoints. It does not create the VM or DNS record. Manager registry confirmation and real media-job tests remain required before declaring the capability live.
+The manual workflow `Deploy Persistent General AI Media Worker` writes the environment file over strict SSH, builds and starts the CPU-only FFmpeg worker and Caddy HTTPS gateway, then checks the public health and capability endpoints. It does not create the VM. A custom DNS record is optional because the workflow can derive a HTTPS hostname from the VM public IP using nip.io. Manager registry confirmation and real media-job tests remain required before declaring the capability live.
 
 Never paste private keys, tokens, or credentials into chat, issues, workflow logs, or repository files.

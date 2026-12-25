@@ -8,6 +8,13 @@ on:
       - ".github/workflows/backend-tests.yml"
       - "docker-compose.yml"
       - ".env.example"
+  pull_request:
+    branches: [feature/shorts-studio-research]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-tests.yml"
+      - "docker-compose.yml"
+      - ".env.example"
   workflow_dispatch:
 
 # Keep each diagnostic run independent; rapid pushes must not cancel the

@@ -273,3 +273,11 @@
 
 - Pull request opened: [#32](https://github.com/esame4619-coder/Face-AI/pull/32), targeting `feature/shorts-studio-research` only. No merge performed.
 - Current validation runs observed: Backend API Tests #51734501597 and #51734522350, plus Manager Docker Build Check #51734501583. All were still in progress at the end of this run; results are intentionally left pending.
+
+
+## Cross-process quota test correction — 2026-12-26
+- PR #32 Actions run #444 (ID 51734593867) failed: 142 passed, 1 failed, 1 warning, 16 subtests passed. Failure was in the new cross-process quota test's final assertion: child processes used the isolated `POOL_DB_PATH`, but the parent process calling `_used_today` retained the workflow's default `/tmp/general-ai-worker-pool.sqlite3`, so it observed 0 instead of 3. The 12 child processes themselves produced exactly 3 reservations and 9 rejections.
+- Corrected `backend/tests/test_worker_pool.py` on `agent/worker-pool-cross-process-quota-20261225` by setting the parent process's `POOL_DB_PATH` via pytest monkeypatch before spawning children, ensuring parent and children inspect the same temporary SQLite file.
+- Relevant changed file: `backend/tests/test_worker_pool.py`. Existing `.gitignore` on the branch excludes Python bytecode/cache, pytest cache, Dart/Flutter cache, and build outputs.
+- Validation: correction committed; fresh PR Actions are pending. No inference tests or live workers were run.
+- Next task: inspect the new Actions run for this commit and fix any remaining backend failure; then continue restart-persistence and capability/quota/failover coverage.

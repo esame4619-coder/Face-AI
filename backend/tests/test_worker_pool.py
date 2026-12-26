@@ -576,3 +576,42 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+
+
+def test_daily_quota_reservation_is_atomic_across_processes(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+
+    db_path = tmp_path / "process-quota.sqlite3"
+    # Point both child processes and this test process at the same isolated DB.
+    monkeypatch.setenv("POOL_DB_PATH", str(db_path))
+    env = os.environ.copy()
+    env["POOL_DB_PATH"] = str(db_path)
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+
+    script = (
+        "from worker_pool import _try_reserve_job; "
+        "print('1' if _try_reserve_job('shared-worker', 3) else '0')"
+    )
+    processes = [
+        subprocess.Popen(
+            [sys.executable, "-c", script],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(12)
+    ]
+
+    results = []
+    for process in processes:
+        stdout, stderr = process.communicate(timeout=30)
+        assert process.returncode == 0, stderr
+        results.append(stdout.strip())
+
+    assert results.count("1") == 3
+    assert results.count("0") == 9
+    assert worker_pool._used_today("shared-worker") == 3

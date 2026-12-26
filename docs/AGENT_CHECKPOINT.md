@@ -253,3 +253,31 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+
+## Cross-process Worker Pool quota regression — 2026-12-25
+- Branch: `agent/worker-pool-cross-process-quota-20261225`, based on `feature/shorts-studio-research` at `18cd29304ce88c239bb864c6808a3739d45a98b8`.
+- Added `test_daily_quota_reservation_is_atomic_across_processes` to `backend/tests/test_worker_pool.py`. It launches 12 independent Python processes against one SQLite database with a quota of 3 and asserts exactly 3 reservations succeed and 9 are rejected.
+- Commit: `adec27a6b446cd3071bed36c17ca961e8d0feb9c`.
+- Validation: GitHub Actions execution is pending at checkpoint update time; no test pass is claimed until the workflow completes.
+- No application API, feature, secret, permission, billing setting, or user data was changed. No merge was performed.
+- Next: inspect the backend test workflow for this branch commit; if green, retain the test and continue with Worker Pool restart/persistence coverage. If red, inspect the failing job and correct the regression test or underlying code before proceeding.
+
+
+- Follow-up CI improvement: `.github/workflows/backend-tests.yml` now also runs on pull requests targeting `feature/shorts-studio-research` when backend, Compose, example environment, or the workflow itself changes. This closes the prior gap where backend checks ran on selected branch pushes but were absent from the PR checks list.
+- CI workflow commit: `a9cc49b4a71eb8982d5a80b94a533516fc5c8afb`.
+- The workflow did not run on the agent branch push because its prior push filter excluded `agent/**`; the new PR trigger is intended to validate the complete branch after its PR is opened. Exact run result remains pending.
+
+- CI trigger refinement: the backend workflow also runs on pushes to isolated `agent/**` branches. The PR event trigger added above is retained for when the workflow change is present on the base branch. Workflow update commit: `85a5f07978a0f40e2a0121dd6bb2e2515fe8417a`.
+
+- Pull request opened: [#32](https://github.com/esame4619-coder/Face-AI/pull/32), targeting `feature/shorts-studio-research` only. No merge performed.
+- Current validation runs observed: Backend API Tests #51734501597 and #51734522350, plus Manager Docker Build Check #51734501583. All were still in progress at the end of this run; results are intentionally left pending.
+
+
+## Cross-process quota test correction — 2026-12-26
+- PR #32 Actions run #444 (ID 51734593867) failed: 142 passed, 1 failed, 1 warning, 16 subtests passed. Failure was in the new cross-process quota test's final assertion: child processes used the isolated `POOL_DB_PATH`, but the parent process calling `_used_today` retained the workflow's default `/tmp/general-ai-worker-pool.sqlite3`, so it observed 0 instead of 3. The 12 child processes themselves produced exactly 3 reservations and 9 rejections.
+- Corrected `backend/tests/test_worker_pool.py` on `agent/worker-pool-cross-process-quota-20261225` by setting the parent process's `POOL_DB_PATH` via pytest monkeypatch before spawning children, ensuring parent and children inspect the same temporary SQLite file.
+- Relevant changed file: `backend/tests/test_worker_pool.py`. Existing `.gitignore` on the branch excludes Python bytecode/cache, pytest cache, Dart/Flutter cache, and build outputs.
+- Validation: correction committed; fresh PR Actions are pending. No inference tests or live workers were run.
+- Next task: inspect the new Actions run for this commit and fix any remaining backend failure; then continue restart-persistence and capability/quota/failover coverage.

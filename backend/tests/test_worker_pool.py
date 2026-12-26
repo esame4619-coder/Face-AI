@@ -576,3 +576,20 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+
+def test_worker_usage_survives_manager_module_restart(tmp_path, monkeypatch):
+    """Daily quota reservations remain durable when the manager process reloads."""
+    import importlib
+
+    database = tmp_path / "restart-persistence.sqlite3"
+    monkeypatch.setenv("POOL_DB_PATH", str(database))
+    assert worker_pool._try_reserve_job("persistent-worker", 3) is True
+    assert worker_pool._used_today("persistent-worker") == 1
+
+    # Simulate a manager module restart while retaining the same SQLite file.
+    importlib.reload(worker_pool)
+
+    assert worker_pool._used_today("persistent-worker") == 1
+    assert worker_pool._try_reserve_job("persistent-worker", 3) is True
+    assert worker_pool._used_today("persistent-worker") == 2

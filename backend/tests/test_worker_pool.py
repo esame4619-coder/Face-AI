@@ -585,6 +585,8 @@ def test_daily_quota_reservation_is_atomic_across_processes(tmp_path, monkeypatc
     import sys
 
     db_path = tmp_path / "process-quota.sqlite3"
+    # Point both child processes and this test process at the same isolated DB.
+    monkeypatch.setenv("POOL_DB_PATH", str(db_path))
     env = os.environ.copy()
     env["POOL_DB_PATH"] = str(db_path)
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])

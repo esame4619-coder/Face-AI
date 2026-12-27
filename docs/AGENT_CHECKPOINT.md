@@ -253,3 +253,12 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker Pool quota-routing regression and ignore hardening — 2026-12-27
+- Working branch: `agent/worker-pool-quota-routing-20261227`, created from `feature/shorts-studio-research`.
+- Verified PR #34 remains open, unmerged, and targets only `feature/shorts-studio-research`. Its latest commit `af78a4059693627266fcb9edc8e6c07248035208` has successful Backend API Tests and Robot 3 Voice Tests Actions runs (`52109499137`, `52109499171`).
+- Added a focused Worker Pool regression covering capability filtering and daily-quota-aware selection: an exhausted image worker must be skipped, a voice-only worker must never be selected for image work, and the next quota-ready image worker must receive the job.
+- Hardened `.gitignore` to exclude Flutter/Dart generated state (`.dart_tool/`, `build/`, Flutter plugin metadata and `.packages`) in addition to the existing Python cache exclusions.
+- Validation: pending PR-triggered Backend API Tests; no local test execution available in this GitHub-only session. No real model inference claimed.
+- Next: inspect the new CI run, repair any failures, then continue Worker Pool concurrency/TTL/restart regressions before inference integrations.

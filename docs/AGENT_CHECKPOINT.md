@@ -253,3 +253,14 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker Pool lifecycle regressions — 2026-12-27
+- Working branch: `agent/worker-pool-restart-concurrency-20261227`, created from `feature/shorts-studio-research`.
+- Added `backend/tests/test_worker_pool_lifecycle.py` with three targeted regressions:
+  - 48 concurrent SQLite quota reservations against a daily limit of 7; exactly 7 must succeed.
+  - Register a dynamic worker and reserve two jobs in one Python process, then start a fresh interpreter against the same `POOL_DB_PATH` and verify both worker registration and daily usage survived the process restart.
+  - Verify a completely empty pool reports zero configured/active/healthy/ready workers, exposes a coverage gap, and fails dispatch with the explicit no-remote-workers error.
+- Validation: pending CI. This process-restart test uses a fresh interpreter and the same SQLite file; it does not claim a deployed Docker/OCI manager restart.
+- No live worker or AI model inference was used.
+- Next: inspect Backend API Tests and Manager Docker Build Check for this branch; fix any failures, then extend lifecycle coverage only if a reproducible gap remains.

@@ -576,3 +576,31 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+
+def test_daily_quota_usage_survives_a_fresh_python_process(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    database = tmp_path / "restart-quota.sqlite3"
+    monkeypatch.setenv("POOL_DB_PATH", str(database))
+    assert worker_pool._try_reserve_job("persistent-worker", 5) is True
+    assert worker_pool._used_today("persistent-worker") == 1
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    script = (
+        "import worker_pool; "
+        "assert worker_pool._used_today('persistent-worker') == 1"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(backend_dir),
+        env={**os.environ, "POOL_DB_PATH": str(database)},
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr or completed.stdout

@@ -253,3 +253,12 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Server-enforced voice-cloning consent — 2026-12-27
+- Branch: `agent/voice-clone-consent-guard-20261227`, based on `feature/shorts-studio-research`.
+- Backend `/api/voice-clone` now requires multipart `consent_confirmed=true` and returns HTTP 403 before worker dispatch when absent or false.
+- Flutter voice-cloning requests forward the existing explicit owner-consent checkbox value.
+- Added API regressions proving missing consent prevents dispatch and confirmed consent reaches the worker with the reference sample and requested text.
+- Validation: pending GitHub Actions on this PR; no live Chatterbox inference is claimed.
+- Next: inspect voice CI and Flutter checks; then continue reference-sample persistence/output playback verification and real worker inference when a live free worker is available.

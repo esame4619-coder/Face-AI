@@ -138,8 +138,11 @@ async def voice_clone(
     text: str = Form(...),
     language: str = Form(default="ar"),
     voice_type: str = Form(default="رجل"),
+    consent_confirmed: bool = Form(default=False),
 ):
     """Generate speech in a consenting reference speaker's voice using Chatterbox."""
+    if not consent_confirmed:
+        raise HTTPException(403, "يجب تأكيد امتلاكك موافقة صاحب عينة الصوت قبل الاستنساخ.")
     if voice_type not in {"رجل", "امرأة", "طفل"}:
         raise HTTPException(400, "فئة الصوت غير مدعومة.")
     if language not in {"ar", "en", "da", "de", "el", "es", "fi", "fr", "he", "hi", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv", "sw", "tr", "zh"}:

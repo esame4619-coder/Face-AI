@@ -9,7 +9,7 @@ on:
       - "docker-compose.yml"
       - ".env.example"
   push:
-    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane"]
+    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane", "agent/**"]
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"

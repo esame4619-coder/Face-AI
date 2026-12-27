@@ -253,3 +253,13 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker-pool process-restart persistence regression — 2026-12-27
+- Branch: `agent/worker-pool-restart-persistence-20261227`, based directly on `feature/shorts-studio-research` commit `18cd29304ce88c239bb864c6808a3739d45a98b8`.
+- Added `test_daily_quota_usage_survives_a_fresh_python_process` to `backend/tests/test_worker_pool.py`: reserve a quota in the test process, then start a fresh Python interpreter against the same SQLite path and assert the reservation remains visible.
+- This is a regression test for persistence across manager-process restart; it does not claim a production manager restart or live worker inference.
+- Validation: delegated to PR-targeted Backend API Tests; results must be inspected before claiming pass. No production data, secrets, app screens, APIs, or paid services changed.
+- Next: inspect PR Actions, fix any failure, then continue the worker-pool restart/failover coverage audit.
+
+- Follow-up correction: inspection of `.github/workflows/backend-tests.yml` showed it only had push/workflow_dispatch triggers, so PR #33 initially queued Manager Docker only. Added a `pull_request` trigger restricted to `feature/shorts-studio-research` and the same backend-relevant paths. Workflow change commit: `8079fa609c53bf734f19a657c99366e5ea410dc7`. Verify the backend workflow is now triggered for the updated PR head.

@@ -261,3 +261,8 @@
 - Prior Worker Pool quota/capability routing PR #35: Backend API Tests run `52109820749` succeeded (**143 passed, 1 warning, 16 subtests passed in 2.35s**); deployment config check `52109820737` succeeded; manager Docker build and API/FFmpeg check `52109820754` succeeded.
 - Validation for this heartbeat change: pending.
 - Next: inspect the heartbeat PR's CI, then add restart-persistence and no-worker regression coverage. No real AI inference claimed.
+
+- CI result for heartbeat TTL recovery commit `3ce063dbd4839e05ccedaac983905cfde6e07e65`: Backend API Tests run `52110053102` succeeded; exact result **143 passed, 1 warning, 16 subtests passed in 1.73s**. Compose validation, FFmpeg installation, dependency installation, and Python compilation all passed.
+- Manager Docker Build Check run `52110053088` is still running at checkpoint update; the earlier run `52110027974` for the initial PR commit is also still running. Do not claim these builds complete yet.
+- PR #36 remains open and targets `feature/shorts-studio-research`; latest branch commit also adds backend workflow push support for isolated `agent/**` branches so test runs can execute before a PR is merged.
+- No live worker registration or AI model inference has been exercised.

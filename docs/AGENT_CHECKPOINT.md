@@ -264,3 +264,8 @@
 - Validation: pending CI. This process-restart test uses a fresh interpreter and the same SQLite file; it does not claim a deployed Docker/OCI manager restart.
 - No live worker or AI model inference was used.
 - Next: inspect Backend API Tests and Manager Docker Build Check for this branch; fix any failures, then extend lifecycle coverage only if a reproducible gap remains.
+
+- Backend API Tests run `52111197776` completed successfully on commit `5c01ccaea92553d5d321037a621cd9d2fccc6ab6`: **145 passed, 1 warning, 16 subtests passed in 2.75s**. Compose configuration validation, FFmpeg installation, dependency installation, and Python compilation also passed.
+- Manager Docker Build Check run `52111197763` is still in progress at checkpoint update; do not claim the manager image build or smoke test passed until it completes.
+- PR #37 targets `feature/shorts-studio-research` and remains open/unmerged. Backend workflow was updated to run for PRs into the feature branch and pushes to isolated `agent/**` branches, so this regression suite executes before merge.
+- Next: inspect Manager Docker Build Check completion and refresh PR #37 validation details. The tests validate fresh-process SQLite persistence, not a deployed container/OCI restart; no live Worker or model inference was exercised.

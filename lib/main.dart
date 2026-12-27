@@ -1142,7 +1142,7 @@ class AudioStudioPage extends StatefulWidget {
 }
 class _AudioStudioPageState extends State<AudioStudioPage> {
   final name = TextEditingController(); final lyrics = TextEditingController(); final prompt = TextEditingController();
-  PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'حزين'; String voiceType = 'رجل'; bool consent = false; bool instrumental = false; bool isProcessing = false; File? changedVoice;
+  PlatformFile? audio; String cloneLanguage = 'ar'; String language = 'مصري'; String genre = 'بوب'; String mood = 'حزين'; String voiceType = 'رجل'; bool instrumental = false; bool isProcessing = false; File? changedVoice;
   List<VoiceProfile> voiceProfiles = [];
   String? selectedVoiceProfileId;
   bool isLoadingVoiceProfiles = false;
@@ -1224,12 +1224,6 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       );
       return;
     }
-    if (!consent) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أكد موافقة صاحب الصوت قبل حفظ العينة.')),
-      );
-      return;
-    }
     if (name.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('اكتب اسمًا لنموذج الصوت أولاً.')),
@@ -1306,8 +1300,8 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
     }
   }
   Future<void> prepare() async {
-    if (clone && (name.text.trim().isEmpty || audio == null || !consent)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم النموذج وارفع عينة وأكد امتلاكك موافقة صاحب الصوت.')));
+    if (clone && (name.text.trim().isEmpty || audio == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم النموذج وارفع عينة صوت أولاً.')));
       return;
     }
     if (change && audio == null) {
@@ -1353,7 +1347,6 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       'language': clone ? cloneLanguage : language,
       'voice_type': voiceType,
       'instrumental': (clone || change) ? null : instrumental,
-      'consent_confirmed': clone ? consent : null,
       'generated_audio_path': generatedAudioPath,
       'engine_status': generated ? 'completed' : 'pending_connection',
     };
@@ -1544,7 +1537,6 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
           icon: const Icon(Icons.bookmark_add_outlined),
           label: const Text('حفظ العينة كنموذج صوت على الجهاز'),
         ),
-        CheckboxListTile(value: consent, onChanged: (v) => setState(() => consent = v ?? false), title: const Text('أؤكد أن لدي موافقة صاحب الصوت أو أن الصوت صوتي.'), subtitle: const Text('لا تستخدم تسجيلات أشخاص دون إذنهم.'), controlAffinity: ListTileControlAffinity.leading),
         DropdownButtonFormField<String>(
           initialValue: cloneLanguage,
           decoration: const InputDecoration(labelText: 'لغة النطق', border: OutlineInputBorder()),

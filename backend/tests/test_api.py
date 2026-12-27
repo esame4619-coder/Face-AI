@@ -1160,6 +1160,7 @@ def test_capabilities_distinguish_voice_effects_from_voice_clone(monkeypatch):
 
 
 def test_voice_clone_rejects_missing_consent_before_worker_dispatch(monkeypatch):
+    import audio_engines
     called = False
 
     async def unexpected_dispatch(*_args, **_kwargs):

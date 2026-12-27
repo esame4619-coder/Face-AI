@@ -262,3 +262,9 @@
 - Hardened `.gitignore` to exclude Flutter/Dart generated state (`.dart_tool/`, `build/`, Flutter plugin metadata and `.packages`) in addition to the existing Python cache exclusions.
 - Validation: pending PR-triggered Backend API Tests; no local test execution available in this GitHub-only session. No real model inference claimed.
 - Next: inspect the new CI run, repair any failures, then continue Worker Pool concurrency/TTL/restart regressions before inference integrations.
+
+- CI result for this branch head `8daf6d4df1e4dfde19276b512ada8e8d342b9817`: Backend API Tests run `52109820749` completed successfully. Exact result: **143 passed, 1 warning, 16 subtests passed in 2.35s**. Compose validation, FFmpeg install, dependency install, and Python compilation all passed.
+- Deployment Config Check run `52109820737` completed successfully.
+- Manager Docker Build Check run `52109799607` completed the lightweight manager image build and manager API + real FFmpeg voice conversion step successfully. A duplicate build run `52109820754` was still running at checkpoint update time; no need to start another.
+- PR #35 is open and targets `feature/shorts-studio-research`; no PR has been merged. No actual AI-model inference was performed.
+- Next: let the duplicate manager build finish, then continue the remaining Worker Pool coverage for heartbeat TTL/recovery, restart persistence, and no-worker behavior.

@@ -269,3 +269,6 @@
 - Manager Docker Build Check run `52111197763` is still in progress at checkpoint update; do not claim the manager image build or smoke test passed until it completes.
 - PR #37 targets `feature/shorts-studio-research` and remains open/unmerged. Backend workflow was updated to run for PRs into the feature branch and pushes to isolated `agent/**` branches, so this regression suite executes before merge.
 - Next: inspect Manager Docker Build Check completion and refresh PR #37 validation details. The tests validate fresh-process SQLite persistence, not a deployed container/OCI restart; no live Worker or model inference was exercised.
+
+- Manager Docker Build Check run `52111197763` completed successfully: lightweight manager image build and manager API + real FFmpeg voice-conversion smoke step both passed. This is an FFmpeg conversion smoke test, not a live AI model inference test.
+- Final scope remains automated lifecycle regression coverage only. No source behavior or app screens/APIs were changed; no PR was merged.

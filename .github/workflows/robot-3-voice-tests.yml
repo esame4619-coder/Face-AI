@@ -1,6 +1,18 @@
 name: General AI — Robot 3 Voice Tests
 
 on:
+  pull_request:
+    branches: ["feature/shorts-studio-research"]
+    paths:
+      - "backend/audio_engines.py"
+      - "backend/worker_pool.py"
+      - "backend/worker_registry.py"
+      - "backend/tests/**"
+      - "lib/main.dart"
+      - "lib/voice_profile_store.dart"
+      - "test/voice_profile_store_test.dart"
+      - "pubspec.yaml"
+      - ".github/workflows/robot-3-voice-tests.yml"
   push:
     branches: [feature/shorts-studio-research]
     paths:
@@ -28,8 +40,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: feature/shorts-studio-research
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

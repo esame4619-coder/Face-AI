@@ -683,7 +683,7 @@ def test_voice_clone_requires_configured_chatterbox_worker(monkeypatch):
     monkeypatch.delenv("CHATTERBOX_URL", raising=False)
     response = client.post(
         "/api/voice-clone",
-        data={"text": "اختبار صوت", "language": "ar", "voice_type": "رجل"},
+        data={"text": "اختبار صوت", "language": "ar", "voice_type": "رجل", "consent_confirmed": "true"},
         files={"reference_audio": ("sample.wav", b"fake-audio", "audio/wav")},
     )
     assert response.status_code == 503
@@ -735,7 +735,7 @@ def test_voice_clone_forwards_sample_to_chatterbox_and_returns_audio(monkeypatch
     monkeypatch.setattr(audio_engines.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
     response = client.post(
         "/api/voice-clone",
-        data={"text": "اختبار", "language": "ar", "voice_type": "رجل"},
+        data={"text": "اختبار", "language": "ar", "voice_type": "رجل", "consent_confirmed": "true"},
         files={"reference_audio": ("sample.wav", b"audio-bytes", "audio/wav")},
     )
     assert response.status_code == 200
@@ -930,7 +930,7 @@ def test_voice_clone_api_uses_dynamic_worker_dispatch(monkeypatch):
     monkeypatch.setattr(audio_engines, "dispatch_chatterbox", fake_dispatch)
     response = client.post(
         "/api/voice-clone",
-        data={"text": "اختبار", "language": "ar", "voice_type": "رجل"},
+        data={"text": "اختبار", "language": "ar", "voice_type": "رجل", "consent_confirmed": "true"},
         files={"reference_audio": ("sample.wav", b"reference", "audio/wav")},
     )
     assert response.status_code == 200
@@ -1167,8 +1167,8 @@ def test_voice_clone_rejects_missing_consent_before_worker_dispatch(monkeypatch)
         called = True
         return b"audio", "voice-worker", "audio/wav"
 
-    monkeypatch.setattr(main, "has_workers", lambda _capability=None: True)
-    monkeypatch.setattr(main, "dispatch_chatterbox", unexpected_dispatch)
+    monkeypatch.setattr(audio_engines, "has_workers", lambda _capability=None: True)
+    monkeypatch.setattr(audio_engines, "dispatch_chatterbox", unexpected_dispatch)
     response = client.post(
         "/api/voice-clone",
         data={"text": "مرحبا", "language": "ar"},
@@ -1179,6 +1179,7 @@ def test_voice_clone_rejects_missing_consent_before_worker_dispatch(monkeypatch)
 
 
 def test_voice_clone_forwards_request_only_after_explicit_consent(monkeypatch):
+    import audio_engines
     async def fake_dispatch(audio, filename, media_type, data):
         assert audio == b"reference-audio"
         assert filename == "reference.wav"
@@ -1186,8 +1187,8 @@ def test_voice_clone_forwards_request_only_after_explicit_consent(monkeypatch):
         assert data == {"text": "مرحبا", "language_id": "ar"}
         return b"generated-audio", "voice-worker", "audio/wav"
 
-    monkeypatch.setattr(main, "has_workers", lambda _capability=None: True)
-    monkeypatch.setattr(main, "dispatch_chatterbox", fake_dispatch)
+    monkeypatch.setattr(audio_engines, "has_workers", lambda _capability=None: True)
+    monkeypatch.setattr(audio_engines, "dispatch_chatterbox", fake_dispatch)
     response = client.post(
         "/api/voice-clone",
         data={"text": "مرحبا", "language": "ar", "consent_confirmed": "true"},

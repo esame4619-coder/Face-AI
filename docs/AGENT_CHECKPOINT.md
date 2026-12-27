@@ -266,3 +266,8 @@
 - Manager Docker Build Check run `52110053088` is still running at checkpoint update; the earlier run `52110027974` for the initial PR commit is also still running. Do not claim these builds complete yet.
 - PR #36 remains open and targets `feature/shorts-studio-research`; latest branch commit also adds backend workflow push support for isolated `agent/**` branches so test runs can execute before a PR is merged.
 - No live worker registration or AI model inference has been exercised.
+
+- Final Manager Docker Build Check run `52110053088` completed successfully: lightweight manager image built and manager API + real FFmpeg voice conversion step passed. This verifies the manager container and FFmpeg conversion path only, not AI-model inference.
+- Current PR #36 head is `d3c90388cf7cb78904da2488784c3b7fc4935f4e`, base `feature/shorts-studio-research`, open and unmerged.
+- PR #35 worker quota-routing work also passed Backend API Tests (`52109820749`), Deployment Config Check (`52109820737`), and Manager Docker Build Check (`52109820754`). No PR was merged.
+- Next remaining high-priority Worker Pool checks: concurrent registration/heartbeat, persistence across a real manager restart, and explicit no-live-worker dispatch behavior; then proceed to real model inference only when a free live worker and model weights are available.

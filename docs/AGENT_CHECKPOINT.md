@@ -259,3 +259,11 @@
 - Owner explicitly rejected adding a mandatory voice-sample consent confirmation as a product requirement.
 - Reverted the proposed backend gate, Flutter form field, and tests that enforced it. Voice cloning retains the prior request contract.
 - Retained only useful CI workflow improvements in this branch; do not reintroduce a consent gate unless the owner explicitly requests it.
+
+
+## Voice cloning UX correction — 2026-12-27
+- Owner explicitly rejected the mandatory consent checkbox/confirmation as a product requirement.
+- Removed the checkbox, consent state, save-profile blocking condition, generation blocking condition, and `consent_confirmed` draft field from `lib/main.dart`.
+- Backend voice-clone API already did not require a consent field; normalized its docstring and added a regression proving the API accepts the original request contract without any consent field.
+- Validation: pending fresh Backend API + Flutter analyze/storage CI on PR #34.
+- Do not reintroduce a mandatory consent confirmation unless the owner explicitly asks for it.

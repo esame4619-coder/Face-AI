@@ -261,3 +261,5 @@
 - This is a regression test for persistence across manager-process restart; it does not claim a production manager restart or live worker inference.
 - Validation: delegated to PR-targeted Backend API Tests; results must be inspected before claiming pass. No production data, secrets, app screens, APIs, or paid services changed.
 - Next: inspect PR Actions, fix any failure, then continue the worker-pool restart/failover coverage audit.
+
+- Follow-up correction: inspection of `.github/workflows/backend-tests.yml` showed it only had push/workflow_dispatch triggers, so PR #33 initially queued Manager Docker only. Added a `pull_request` trigger restricted to `feature/shorts-studio-research` and the same backend-relevant paths. Workflow change commit: `8079fa609c53bf734f19a657c99366e5ea410dc7`. Verify the backend workflow is now triggered for the updated PR head.

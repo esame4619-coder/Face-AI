@@ -253,3 +253,11 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker heartbeat TTL recovery regression — 2026-12-27
+- Working branch: `agent/worker-heartbeat-recovery-20261227`, based on `feature/shorts-studio-research`.
+- Added a registry test that expires a registered worker beyond the configured heartbeat TTL, verifies it disappears from live discovery/status, sends an authenticated heartbeat, then verifies it is live again.
+- Prior Worker Pool quota/capability routing PR #35: Backend API Tests run `52109820749` succeeded (**143 passed, 1 warning, 16 subtests passed in 2.35s**); deployment config check `52109820737` succeeded; manager Docker build and API/FFmpeg check `52109820754` succeeded.
+- Validation for this heartbeat change: pending.
+- Next: inspect the heartbeat PR's CI, then add restart-persistence and no-worker regression coverage. No real AI inference claimed.

@@ -253,3 +253,21 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker heartbeat TTL recovery regression — 2026-12-27
+- Working branch: `agent/worker-heartbeat-recovery-20261227`, based on `feature/shorts-studio-research`.
+- Added a registry test that expires a registered worker beyond the configured heartbeat TTL, verifies it disappears from live discovery/status, sends an authenticated heartbeat, then verifies it is live again.
+- Prior Worker Pool quota/capability routing PR #35: Backend API Tests run `52109820749` succeeded (**143 passed, 1 warning, 16 subtests passed in 2.35s**); deployment config check `52109820737` succeeded; manager Docker build and API/FFmpeg check `52109820754` succeeded.
+- Validation for this heartbeat change: pending.
+- Next: inspect the heartbeat PR's CI, then add restart-persistence and no-worker regression coverage. No real AI inference claimed.
+
+- CI result for heartbeat TTL recovery commit `3ce063dbd4839e05ccedaac983905cfde6e07e65`: Backend API Tests run `52110053102` succeeded; exact result **143 passed, 1 warning, 16 subtests passed in 1.73s**. Compose validation, FFmpeg installation, dependency installation, and Python compilation all passed.
+- Manager Docker Build Check run `52110053088` is still running at checkpoint update; the earlier run `52110027974` for the initial PR commit is also still running. Do not claim these builds complete yet.
+- PR #36 remains open and targets `feature/shorts-studio-research`; latest branch commit also adds backend workflow push support for isolated `agent/**` branches so test runs can execute before a PR is merged.
+- No live worker registration or AI model inference has been exercised.
+
+- Final Manager Docker Build Check run `52110053088` completed successfully: lightweight manager image built and manager API + real FFmpeg voice conversion step passed. This verifies the manager container and FFmpeg conversion path only, not AI-model inference.
+- Current PR #36 head is `d3c90388cf7cb78904da2488784c3b7fc4935f4e`, base `feature/shorts-studio-research`, open and unmerged.
+- PR #35 worker quota-routing work also passed Backend API Tests (`52109820749`), Deployment Config Check (`52109820737`), and Manager Docker Build Check (`52109820754`). No PR was merged.
+- Next remaining high-priority Worker Pool checks: concurrent registration/heartbeat, persistence across a real manager restart, and explicit no-live-worker dispatch behavior; then proceed to real model inference only when a free live worker and model weights are available.

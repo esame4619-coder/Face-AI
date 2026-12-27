@@ -576,3 +576,57 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+
+
+def test_dispatch_skips_worker_at_daily_quota_and_uses_next_capable_worker(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "quota-routing.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "quota-full", "url": "https://quota-full.example", "daily_jobs": 1,
+         "capabilities": ["faceswap-image"]},
+        {"name": "quota-ready", "url": "https://quota-ready.example", "daily_jobs": 2,
+         "capabilities": ["faceswap-image"]},
+        {"name": "wrong-capability", "url": "https://voice-only.example", "daily_jobs": 2,
+         "capabilities": ["voice"]},
+    ]))
+    worker_pool._cursor = 0
+    assert worker_pool._try_reserve_job("quota-full", 1) is True
+    attempted = []
+
+    class Response:
+        def __init__(self, status_code=200, content=b"", payload=None):
+            self.status_code = status_code
+            self.content = content
+            self.is_success = 200 <= status_code < 300
+            self._payload = payload or {}
+
+        def json(self):
+            return self._payload
+
+    class Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            return Response(payload={"status": "online"})
+
+        async def post(self, url, **kwargs):
+            attempted.append(url)
+            return Response(content=b"processed-by-ready-worker")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    result, name = asyncio.run(
+        worker_pool.dispatch_faceswap(b"source", b"target")
+    )
+
+    assert result == b"processed-by-ready-worker"
+    assert name == "quota-ready"
+    assert attempted == ["https://quota-ready.example/api/faceswap"]
+    assert worker_pool._used_today("quota-full") == 1
+    assert worker_pool._used_today("quota-ready") == 1
+    assert worker_pool._used_today("voice-only") == 0

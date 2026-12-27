@@ -8,3 +8,8 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages

@@ -1,8 +1,15 @@
 name: Backend API Tests
 
 on:
+  pull_request:
+    branches: ["feature/shorts-studio-research"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-tests.yml"
+      - "docker-compose.yml"
+      - ".env.example"
   push:
-    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane"]
+    branches: [main, "feature/shorts-studio-research", "infra/cloudflare-durable-control-plane", "agent/**"]
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"

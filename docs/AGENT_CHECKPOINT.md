@@ -253,3 +253,22 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Worker Pool lifecycle regressions — 2026-12-27
+- Working branch: `agent/worker-pool-restart-concurrency-20261227`, created from `feature/shorts-studio-research`.
+- Added `backend/tests/test_worker_pool_lifecycle.py` with three targeted regressions:
+  - 48 concurrent SQLite quota reservations against a daily limit of 7; exactly 7 must succeed.
+  - Register a dynamic worker and reserve two jobs in one Python process, then start a fresh interpreter against the same `POOL_DB_PATH` and verify both worker registration and daily usage survived the process restart.
+  - Verify a completely empty pool reports zero configured/active/healthy/ready workers, exposes a coverage gap, and fails dispatch with the explicit no-remote-workers error.
+- Validation: pending CI. This process-restart test uses a fresh interpreter and the same SQLite file; it does not claim a deployed Docker/OCI manager restart.
+- No live worker or AI model inference was used.
+- Next: inspect Backend API Tests and Manager Docker Build Check for this branch; fix any failures, then extend lifecycle coverage only if a reproducible gap remains.
+
+- Backend API Tests run `52111197776` completed successfully on commit `5c01ccaea92553d5d321037a621cd9d2fccc6ab6`: **145 passed, 1 warning, 16 subtests passed in 2.75s**. Compose configuration validation, FFmpeg installation, dependency installation, and Python compilation also passed.
+- Manager Docker Build Check run `52111197763` is still in progress at checkpoint update; do not claim the manager image build or smoke test passed until it completes.
+- PR #37 targets `feature/shorts-studio-research` and remains open/unmerged. Backend workflow was updated to run for PRs into the feature branch and pushes to isolated `agent/**` branches, so this regression suite executes before merge.
+- Next: inspect Manager Docker Build Check completion and refresh PR #37 validation details. The tests validate fresh-process SQLite persistence, not a deployed container/OCI restart; no live Worker or model inference was exercised.
+
+- Manager Docker Build Check run `52111197763` completed successfully: lightweight manager image build and manager API + real FFmpeg voice-conversion smoke step both passed. This is an FFmpeg conversion smoke test, not a live AI model inference test.
+- Final scope remains automated lifecycle regression coverage only. No source behavior or app screens/APIs were changed; no PR was merged.

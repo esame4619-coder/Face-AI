@@ -1398,6 +1398,7 @@ class _AudioStudioPageState extends State<AudioStudioPage> {
       request.fields['text'] = lyrics.text.trim();
       request.fields['language'] = cloneLanguage;
       request.fields['voice_type'] = voiceType;
+      request.fields['consent_confirmed'] = consent ? 'true' : 'false';
       request.files.add(http.MultipartFile.fromBytes(
         'reference_audio', audio!.bytes!, filename: audio!.name,
       ));

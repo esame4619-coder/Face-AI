@@ -263,3 +263,8 @@
 - Validation: pending GitHub Actions on this PR; no live Chatterbox inference is claimed.
 - Next: inspect voice CI and Flutter checks; then continue reference-sample persistence/output playback verification and real worker inference when a live free worker is available.
 - CI correctness follow-up: the voice workflow previously pinned checkout to the base development branch, which would make PR-triggered voice tests inspect the base instead of the proposed change. Removed the hard-coded ref so pull_request runs test GitHub's PR merge ref; push runs still test the pushed feature branch.
+
+- CI diagnosis and repair for voice-consent PR: first Backend API Tests run `52108959062` failed with 5 tests: three legacy voice-clone requests omitted the new consent field, and the two new tests patched `main` instead of the imported `audio_engines` adapter. Updated the existing test requests to include consent and corrected the monkeypatch target/imports.
+- Latest Backend API Tests run `52109128428` on commit `880662c8e5b980e1cb27cb0bcd5584b138ab2564`: **144 passed, 1 warning, 16 subtests passed in 1.91s**. Compose validation, FFmpeg install, dependency install, and Python compilation all passed.
+- Latest Robot 3 Voice Tests run `52109128463` on the same commit: focused voice/audio tests and the complete backend suite both passed; Flutter setup/analyze/storage test steps are still running at checkpoint time.
+- Manager Docker Build Check run `52109128406` is still running. No real Chatterbox inference or live worker registration has been exercised.

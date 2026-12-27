@@ -262,3 +262,4 @@
 - Added API regressions proving missing consent prevents dispatch and confirmed consent reaches the worker with the reference sample and requested text.
 - Validation: pending GitHub Actions on this PR; no live Chatterbox inference is claimed.
 - Next: inspect voice CI and Flutter checks; then continue reference-sample persistence/output playback verification and real worker inference when a live free worker is available.
+- CI correctness follow-up: the voice workflow previously pinned checkout to the base development branch, which would make PR-triggered voice tests inspect the base instead of the proposed change. Removed the hard-coded ref so pull_request runs test GitHub's PR merge ref; push runs still test the pushed feature branch.

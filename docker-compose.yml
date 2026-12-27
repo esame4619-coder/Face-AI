@@ -18,11 +18,6 @@ services:
         [{"name":"worker-1","url":"http://worker-1:8000","api_key":"${WORKER_1_API_KEY:?Set WORKER_1_API_KEY in .env}","daily_jobs":0},{"name":"worker-2","url":"http://worker-2:8000","api_key":"${WORKER_2_API_KEY:?Set WORKER_2_API_KEY in .env}","daily_jobs":0}]
     volumes:
       - manager_data:/data
-    depends_on:
-      worker-1:
-        condition: service_healthy
-      worker-2:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)); assert d.get('status') == 'online'"]
       interval: 30s
@@ -30,6 +25,7 @@ services:
       retries: 3
 
   worker-1:
+    profiles: [cpu-workers]
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -49,6 +45,7 @@ services:
       start_period: 15m
 
   worker-2:
+    profiles: [cpu-workers]
     build:
       context: ./backend
       dockerfile: Dockerfile

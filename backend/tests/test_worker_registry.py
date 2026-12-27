@@ -128,6 +128,35 @@ class WorkerRegistryTests(unittest.TestCase):
         self.assertEqual(worker_registry.registered_workers("faceswap-image"), [])
         self.assertEqual(worker_registry.registry_status()["online"], 0)
 
+    def test_heartbeat_revives_worker_after_ttl_expiry(self):
+        worker_registry.register_worker(
+            self._payload(name="recoverable-worker"),
+            "test-registration-secret",
+        )
+        with worker_registry._connect() as db:
+            db.execute(
+                "UPDATE worker_registry SET last_seen=? WHERE name=?",
+                ("2000-01-01T00:00:00+00:00", "recoverable-worker"),
+            )
+
+        self.assertEqual(
+            worker_registry.registered_workers("faceswap-image"),
+            [],
+        )
+        self.assertEqual(worker_registry.registry_status()["online"], 0)
+
+        heartbeat = worker_registry.heartbeat_worker(
+            "recoverable-worker",
+            "test-registration-secret",
+        )
+
+        self.assertEqual(heartbeat["heartbeat"], "accepted")
+        self.assertEqual(
+            [worker["name"] for worker in worker_registry.registered_workers("faceswap-image")],
+            ["recoverable-worker"],
+        )
+        self.assertEqual(worker_registry.registry_status()["online"], 1)
+
     def test_registry_status_never_exposes_worker_api_keys(self):
         worker_registry.register_worker(
             self._payload(

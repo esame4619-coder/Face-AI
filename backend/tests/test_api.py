@@ -707,6 +707,23 @@ def test_song_generation_requires_configured_ace_step_worker(monkeypatch):
 
 
 
+def test_voice_clone_does_not_require_consent_confirmation(monkeypatch):
+    import audio_engines
+
+    async def fake_dispatch(*_args):
+        return b"voice-bytes", "voice-worker-1", "audio/wav"
+
+    monkeypatch.setattr(audio_engines, "has_workers", lambda capability: capability == "voice")
+    monkeypatch.setattr(audio_engines, "dispatch_chatterbox", fake_dispatch)
+    response = client.post(
+        "/api/voice-clone",
+        data={"text": "اختبار بدون حقل موافقة", "language": "ar", "voice_type": "رجل"},
+        files={"reference_audio": ("sample.wav", b"reference", "audio/wav")},
+    )
+    assert response.status_code == 200
+    assert response.content == b"voice-bytes"
+
+
 def test_voice_clone_forwards_sample_to_chatterbox_and_returns_audio(monkeypatch):
     import audio_engines
 

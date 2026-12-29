@@ -576,3 +576,51 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+def test_dispatch_fails_over_after_transport_exception_and_refunds_quota(monkeypatch, tmp_path):
+    """A dead worker must not prevent trying the next healthy worker."""
+    import asyncio
+
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "transport-failover.sqlite3"))
+    monkeypatch.setenv("WORKERS_JSON", json.dumps([
+        {"name": "worker-a", "url": "https://worker-a.example", "daily_jobs": 3},
+        {"name": "worker-b", "url": "https://worker-b.example", "daily_jobs": 3},
+    ]))
+    worker_pool._cursor = 0
+    attempts = []
+
+    class Response:
+        def __init__(self, content=b""):
+            self.status_code = 200
+            self.is_success = True
+            self.content = content
+        def json(self):
+            return {"status": "online"}
+
+    class Client:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, url, **kwargs):
+            return Response()
+        async def post(self, url, **kwargs):
+            attempts.append(url)
+            if "worker-a" in url:
+                raise worker_pool.httpx.ConnectError("worker connection refused")
+            return Response(b"result-from-worker-b")
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    result, worker_name = asyncio.run(
+        worker_pool.dispatch_faceswap(b"source", b"target")
+    )
+
+    assert result == b"result-from-worker-b"
+    assert worker_name == "worker-b"
+    assert attempts == [
+        "https://worker-a.example/api/faceswap",
+        "https://worker-b.example/api/faceswap",
+    ]
+    assert worker_pool._used_today("worker-a") == 0
+    assert worker_pool._used_today("worker-b") == 1
+

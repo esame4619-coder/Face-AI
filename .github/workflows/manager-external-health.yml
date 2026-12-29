@@ -1,0 +1,27 @@
+name: Verify External General AI Manager
+
+on:
+  pull_request:
+    branches: ["feature/shorts-studio-research"]
+    paths:
+      - "backend-discovery.json"
+      - ".github/workflows/manager-external-health.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-manager-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check published manager health endpoint
+        env:
+          MANAGER_URL: https://general-ai-control-plane.esam1905.workers.dev
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --max-time 20 "$MANAGER_URL/health")"
+          echo "$response" | jq .
+          echo "$response" | jq -e '.status == "online" and .persistent_registry == true' >/dev/null
+          echo "External manager health and persistent registry are verified."

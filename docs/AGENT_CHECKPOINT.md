@@ -253,3 +253,15 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+## External manager verification — 2026-12-29
+- Branch: `agent/manager-external-health-probe-20261229`; PR #39 targets `feature/shorts-studio-research` only.
+- Added `.github/workflows/manager-external-health.yml` to check the published manager from a GitHub-hosted runner and safely inspect authenticated capability/pool status using existing Actions secrets without printing secret values.
+- Live external health check succeeded: `https://general-ai-control-plane.esam1905.workers.dev/health` returned `status=online`, `persistent_registry=true`.
+- Authenticated `/api/capabilities` and `/pool/status` succeeded. Manager reported `registered_workers=0`, `online_workers=0`, `ready_workers=0`, `configured=0`, `ready_active=0`, `healthy_active=0`, `coverage_gap=true`. All capability flags in the returned `tools` object were false.
+- GitHub Actions secrets `GENERAL_AI_MANAGER_API_KEY` and `GENERAL_AI_WORKER_REGISTRATION_TOKEN` are configured; values were not displayed or copied.
+- Run `52490178751` completed successfully. Health response and authenticated registry results are in its job log.
+- No worker host or OCI provisioning workflow/configuration is present in the repository. Existing FaceFusion/Chatterbox/ACE-Step notebooks use temporary Colab sessions and Cloudflare Quick Tunnels; these are not accepted as permanent workers. No worker was started on a temporary GitHub runner.
+- Therefore steps 2–7 are blocked on a permanent free compute host with a stable public HTTPS endpoint (or an owner-provided stable Cloudflare Tunnel hostname) and the necessary OCI credentials/configuration. No paid resource, secret, permission, or billing setting was changed.
+- Next: owner must provide/provision an OCI Always Free compute instance and stable HTTPS hostname/tunnel; then deploy FaceFusion worker, register it with the existing registration token, verify heartbeat/TTL and real image inference, then add free Chatterbox/ACE-Step workers only if suitable free model-capable capacity exists.
+

@@ -1,6 +1,8 @@
 name: Verify External General AI Manager
 
 on:
+  push:
+    branches: ["agent/manager-external-health-probe-20261229"]
   pull_request:
     branches: ["feature/shorts-studio-research"]
     paths:

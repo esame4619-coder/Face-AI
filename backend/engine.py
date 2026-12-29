@@ -21,6 +21,8 @@ class FaceSwapEngine:
             raise RuntimeError(
                 "FaceFusion is not installed. Configure FACEFUSION_PATH on your own machine."
             )
+        if not source_image or not target_image:
+            raise ValueError("Source and target images cannot be empty")
 
         output = Path(output_path)
         output.parent.mkdir(parents=True, exist_ok=True)

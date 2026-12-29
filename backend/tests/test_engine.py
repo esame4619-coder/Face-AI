@@ -142,3 +142,21 @@ def test_detect_video_faces_raises_on_no_faces(tmp_path, monkeypatch):
     except RuntimeError as error:
         assert "لم يتم العثور على وجوه واضحة في الفيديو." in str(error)
 
+
+def test_swap_faces_raises_on_empty_images(tmp_path):
+    script = tmp_path / "facefusion.py"
+    script.write_text("# test stub", encoding="utf-8")
+    processor = engine.FaceSwapEngine()
+    processor.facefusion_path = script
+    try:
+        processor.swap_faces(b"", b"target", str(tmp_path / "out.png"))
+        assert False, "Expected ValueError on empty source"
+    except ValueError as e:
+        assert "cannot be empty" in str(e)
+
+    try:
+        processor.swap_faces(b"source", b"", str(tmp_path / "out.png"))
+        assert False, "Expected ValueError on empty target"
+    except ValueError as e:
+        assert "cannot be empty" in str(e)
+

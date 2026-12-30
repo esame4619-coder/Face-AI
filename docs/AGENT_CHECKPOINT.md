@@ -271,3 +271,12 @@
 - GitHub Actions result: pending; the backend workflow is configured to run on pushes to `agent/**`. No local test execution or live ACE-Step inference is claimed.
 - Infrastructure assessment: the stable Cloudflare manager is published and its discovery document is online, but the last authenticated external probe reported zero workers and all model-backed capabilities disabled. Existing notebooks require interactive Colab sessions and a temporary tunnel; these are not permanent workers. No free always-on GPU host or OCI provisioning credentials are currently available in repository configuration. Do not present an ephemeral runner or tunnel as a permanent server.
 - Next: inspect the new backend Actions result; then continue only with an automated, no-manual-intervention provisioning path that uses already-authorized free infrastructure. If no provider credentials or compute allocation are available, preserve that as a concrete owner-access blocker rather than prompting for notebook inputs or adding paid services.
+
+
+## Worker registry capacity race — 2026-12-30
+- Confirmed Backend API Tests run 474 (ID `52740210861`) completed successfully, including compile and API test steps.
+- Fixed `backend/worker_registry.py`: `register_worker` now acquires SQLite `BEGIN IMMEDIATE` before checking existing registrations and maximum capacity, preventing concurrent registrations from exceeding `MAX_REGISTERED_WORKERS`.
+- Added `test_concurrent_registrations_never_exceed_worker_capacity` in `backend/tests/test_worker_registry.py` (12 concurrent registrations, capacity 3).
+- Commits: `14d5bbc86a0bdd2b3b800baa97ed6c2319c3fd1` and `8d97ea24bb2679513b21af92af869c3446432046`.
+- Validation for this latest change: GitHub Actions run pending; no local execution claimed. No live worker or model inference performed.
+- Next: confirm the new Actions run; then audit automatic worker provisioning/deployment using only already-authorized free resources. Current discovery document identifies the Cloudflare manager but not a permanent compute provider or provisioned worker. No secrets, credentials, or billing settings are available to authorize provisioning; do not substitute temporary tunnels or paid compute.

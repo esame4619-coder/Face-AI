@@ -66,6 +66,8 @@ class FaceSwapEngine:
         """Run FaceFusion on a video target; FaceFusion processes its frames."""
         if not self.is_available():
             raise RuntimeError("FaceFusion is not installed.")
+        if not source_image or not target_video:
+            raise ValueError("Source image and target video cannot be empty")
         output = Path(output_path)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="mohtarif-video-") as temp_dir:
@@ -118,6 +120,8 @@ class FaceSwapEngine:
         """Find faces in sampled video frames using FaceFusion's own detector."""
         if not self.is_available():
             raise RuntimeError("FaceFusion is not installed.")
+        if not target_video:
+            raise ValueError("Target video cannot be empty")
         import json
         import base64
 

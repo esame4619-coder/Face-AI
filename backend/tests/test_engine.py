@@ -160,3 +160,34 @@ def test_swap_faces_raises_on_empty_images(tmp_path):
     except ValueError as e:
         assert "cannot be empty" in str(e)
 
+
+def test_swap_video_raises_on_empty_inputs(tmp_path):
+    script = tmp_path / "facefusion.py"
+    script.write_text("# test stub", encoding="utf-8")
+    processor = engine.FaceSwapEngine()
+    processor.facefusion_path = script
+    try:
+        processor.swap_video(b"", b"target", str(tmp_path / "out.mp4"))
+        assert False, "Expected ValueError on empty source"
+    except ValueError as e:
+        assert "cannot be empty" in str(e)
+
+    try:
+        processor.swap_video(b"source", b"", str(tmp_path / "out.mp4"))
+        assert False, "Expected ValueError on empty target"
+    except ValueError as e:
+        assert "cannot be empty" in str(e)
+
+
+def test_detect_video_faces_raises_on_empty_video(tmp_path):
+    script = tmp_path / "facefusion.py"
+    script.write_text("# test stub", encoding="utf-8")
+    processor = engine.FaceSwapEngine()
+    processor.facefusion_path = script
+    try:
+        processor.detect_video_faces(b"")
+        assert False, "Expected ValueError on empty video"
+    except ValueError as e:
+        assert "cannot be empty" in str(e)
+
+

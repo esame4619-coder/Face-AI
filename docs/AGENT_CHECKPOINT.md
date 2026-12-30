@@ -262,3 +262,12 @@
 - Validation is pending a GitHub Actions run; no test result is claimed yet. No live Chatterbox model inference was performed.
 - Current blockers remain unchanged: external manager reports zero workers and all model capability flags false; a stable, free, always-on worker host and owner-controlled provisioning access are still required for live inference.
 - Next: inspect the backend Actions run for this branch, repair any test failure, then open a PR targeting `feature/shorts-studio-research` only. Do not merge or touch `main`.
+
+
+## ACE-Step polling transport failover regression — 2026-12-30
+- Added `test_ace_step_fails_over_when_poll_connection_drops` to `backend/tests/test_audio_worker_dispatch.py` on `agent/audio-transport-failover-20261230`.
+- The test simulates a connection drop during the first worker's ACE-Step result polling, verifies the manager retries the second music worker, refunds the first worker's quota reservation, and charges only the successful worker.
+- Commit: `11f4e6460372551a5eecd2e3669b22e3856a76e8`.
+- GitHub Actions result: pending; the backend workflow is configured to run on pushes to `agent/**`. No local test execution or live ACE-Step inference is claimed.
+- Infrastructure assessment: the stable Cloudflare manager is published and its discovery document is online, but the last authenticated external probe reported zero workers and all model-backed capabilities disabled. Existing notebooks require interactive Colab sessions and a temporary tunnel; these are not permanent workers. No free always-on GPU host or OCI provisioning credentials are currently available in repository configuration. Do not present an ephemeral runner or tunnel as a permanent server.
+- Next: inspect the new backend Actions result; then continue only with an automated, no-manual-intervention provisioning path that uses already-authorized free infrastructure. If no provider credentials or compute allocation are available, preserve that as a concrete owner-access blocker rather than prompting for notebook inputs or adding paid services.

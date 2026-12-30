@@ -176,5 +176,29 @@ class WorkerRegistryTests(unittest.TestCase):
         self.assertEqual(row[0], "face-worker-1")
 
 
+    def test_concurrent_registrations_never_exceed_worker_capacity(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        os.environ["MAX_REGISTERED_WORKERS"] = "3"
+
+        def register(index):
+            payload = self._payload(
+                name=f"parallel-worker-{index}",
+                url=f"https://parallel-{index}.example",
+            )
+            try:
+                worker_registry.register_worker(payload, "test-registration-secret")
+                return True
+            except ValueError as exc:
+                self.assertIn("capacity", str(exc))
+                return False
+
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(register, range(12)))
+
+        self.assertEqual(sum(results), 3)
+        self.assertEqual(worker_registry.registry_status()["registered"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

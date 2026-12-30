@@ -126,6 +126,10 @@ def register_worker(payload, token):
     item = _validate(payload)
     now = datetime.now(timezone.utc).isoformat()
     with _connect() as db:
+        # Serialize capacity checks with the subsequent upsert. Without acquiring
+        # the SQLite write lock first, concurrent registrations can all observe
+        # spare capacity and exceed MAX_REGISTERED_WORKERS.
+        db.execute("BEGIN IMMEDIATE")
         try:
             maximum = min(256, max(1, int(os.getenv("MAX_REGISTERED_WORKERS", "64"))))
         except (TypeError, ValueError, OverflowError):

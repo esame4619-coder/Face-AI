@@ -253,3 +253,12 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Chatterbox transport failover regression — 2026-12-30
+- Branch: `agent/audio-transport-failover-20261230`, created directly from `feature/shorts-studio-research` (base head verified as `18cd29304ce88c239bb864c6808a3739d45a98b8`).
+- Added a focused regression in `backend/tests/test_audio_worker_dispatch.py`: the first healthy Chatterbox worker raises `httpx.ConnectError`; dispatch must continue to the second worker, refund the first reservation, and charge only the successful worker.
+- Updated `.github/workflows/backend-tests.yml` so pushes to isolated `agent/**` branches run the backend suite. Existing workflow currently has no agent-branch push trigger on the development branch.
+- Validation is pending a GitHub Actions run; no test result is claimed yet. No live Chatterbox model inference was performed.
+- Current blockers remain unchanged: external manager reports zero workers and all model capability flags false; a stable, free, always-on worker host and owner-controlled provisioning access are still required for live inference.
+- Next: inspect the backend Actions run for this branch, repair any test failure, then open a PR targeting `feature/shorts-studio-research` only. Do not merge or touch `main`.

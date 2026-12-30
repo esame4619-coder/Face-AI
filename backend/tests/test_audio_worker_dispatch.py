@@ -259,3 +259,46 @@ def test_dynamic_chatterbox_fails_over_after_transport_exception_and_refunds_quo
     ]
     assert worker_pool._used_today("voice-a") == 0
     assert worker_pool._used_today("voice-b") == 1
+
+
+
+def test_ace_step_fails_over_when_poll_connection_drops(monkeypatch, tmp_path):
+    """A worker lost during polling must be refunded before trying the next worker."""
+    setup_workers(monkeypatch, tmp_path, [
+        ("song-a", "songs", "https://song-a.example"),
+        ("song-b", "songs", "https://song-b.example"),
+    ])
+    submitted = []
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, url, **kwargs):
+            if url.endswith("/health"):
+                return FakeResponse(payload={"status": "online"})
+            return FakeResponse(content=b"song-from-b", headers={"content-type": "audio/mpeg"})
+        async def post(self, url, **kwargs):
+            if url.endswith("/release_task"):
+                submitted.append(url)
+                return FakeResponse(payload={"data": {"task_id": "task-a" if "song-a" in url else "task-b"}})
+            if "song-a" in url:
+                raise worker_pool.httpx.ConnectError("poll connection dropped")
+            return FakeResponse(payload={"data": [{
+                "status": 1, "result": json.dumps([{"file": "/audio/result.mp3"}])
+            }]})
+
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(worker_pool.httpx, "AsyncClient", lambda **kwargs: Client())
+    monkeypatch.setattr(worker_pool.asyncio, "sleep", no_sleep)
+    audio, name = asyncio.run(worker_pool.dispatch_ace_step({"prompt": "test"}))
+
+    assert audio == b"song-from-b"
+    assert name == "song-b"
+    assert submitted == [
+        "https://song-a.example/release_task",
+        "https://song-b.example/release_task",
+    ]
+    assert worker_pool._used_today("song-a") == 0
+    assert worker_pool._used_today("song-b") == 1

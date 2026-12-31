@@ -27,6 +27,18 @@ jobs:
         run: node --check cloudflare/worker.js
       - name: Validate Wrangler configuration and bundle
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/general-ai-wrangler
+      - name: Test Durable Object registration concurrency and capacity
+        env:
+          WORKER_REGISTRATION_TOKEN: ci-worker-registration-secret
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 dev --local --ip 127.0.0.1 --port 8787 \
+            --var "WORKER_REGISTRATION_TOKEN:$WORKER_REGISTRATION_TOKEN" \
+            --var "API_KEY:ci-manager-secret" > /tmp/general-ai-wrangler-dev.log 2>&1 &
+          WRANGLER_PID=$!
+          trap 'kill "$WRANGLER_PID" >/dev/null 2>&1 || true' EXIT
+          WORKER_REGISTRATION_TOKEN="$WORKER_REGISTRATION_TOKEN" \
+            python cloudflare/tests/registry_concurrency.py
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

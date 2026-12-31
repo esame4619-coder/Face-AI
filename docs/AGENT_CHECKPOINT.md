@@ -253,3 +253,13 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+## Cloudflare Durable Object registration capacity race — 2026-12-31
+- Branch: `agent/cloudflare-registry-atomic-capacity-20261231`, based directly on `feature/shorts-studio-research`; no main-branch changes.
+- Fixed `cloudflare/worker.js`: worker existence/capacity check and upsert now execute inside one `ctx.storage.transactionSync` transaction, so concurrent requests cannot all claim the final free registration slot.
+- Added `cloudflare/tests/registry_concurrency.py`: integration test starts against a local Wrangler Durable Object, submits 80 concurrent distinct registrations with 32 clients, expects exactly 64 accepted and 16 capacity rejections, then confirms an existing worker can refresh its registration at full capacity and registry count remains 64.
+- Updated `.github/workflows/cloudflare-control-plane.yml` to run the local Durable Object concurrency integration test after Wrangler dry-run validation.
+- Commits: `cd1f2390e9cf99bcf5b0c0b53943aaa1128e8268` (atomic registration), `26c49a96d0fe44730f880f28e8144823a6c1638b` (integration test), `12063662c8da22e0fe96c324c2f6fbf289fb522d` (CI integration).
+- Validation: GitHub Actions has not yet run for this branch; do not claim the new integration test passed until its PR workflow completes.
+- Live manager/worker status and real model inference are not changed by this code-only fix. The persistent Cloudflare manager still requires already-configured deployment credentials; worker compute must be provisioned on an authorized free host.
+- Next: open a PR targeting `feature/shorts-studio-research`, inspect the Cloudflare validation run, fix any failure, then continue app-to-manager contract verification. Do not merge, modify secrets, or use paid/ephemeral compute as permanent infrastructure.

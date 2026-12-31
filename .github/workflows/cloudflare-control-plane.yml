@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - infra/cloudflare-durable-control-plane
+      - "agent/**"
   pull_request:
     branches:
       - feature/shorts-studio-research

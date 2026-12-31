@@ -2032,31 +2032,80 @@ class _SettingsPageState extends State<SettingsPage> {
   }
   Future<void> testConnection() async {
     final value = await resolveBackendUrl(forceRefresh: true);
-    final uri = value.isEmpty ? null : Uri.tryParse('$value/health');
-    if (uri == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم يتم نشر مدير متاح بعد؛ شغّل دفتر المدير أولًا.')));
+    if (value.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذر اكتشاف المدير الخارجي أو فشل فحص صحته.'),
+      ));
       return;
     }
+
     setState(() => isTesting = true);
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final healthResponse = await http
+          .get(Uri.parse('$value/health'))
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final poolConfigured = data['worker_pool_configured'] == true;
-        final engineAvailable = data['engine_available'] == true;
-        final message = poolConfigured
-            ? 'الاتصال بمدير المعالجة ناجح ومجموعة العمال مُعرّفة.'
-            : engineAvailable
-                ? 'الاتصال ناجح ومحرك FaceFusion المحلي متاح.'
-                : 'الاتصال ناجح، لكن لا توجد مجموعة عمال أو محرك محلي جاهز بعد.';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('الخادم رد برمز ${response.statusCode}.')));
+      if (healthResponse.statusCode != 200) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('المدير موجود لكن فحص الصحة رجع ' + healthResponse.statusCode.toString() + '.'),
+        ));
+        return;
       }
+
+      final health = jsonDecode(healthResponse.body);
+      if (health is! Map<String, dynamic> || health['status'] != 'online') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('عنوان المدير يرد، لكن حالته ليست online.'),
+        ));
+        return;
+      }
+
+      // Public /health reports manager liveness; worker readiness comes from the authenticated API.
+      final key = apiKeyController.text.trim();
+      final headers = key.isEmpty
+          ? <String, String>{}
+          : <String, String>{'Authorization': 'Bearer $key'};
+      final capabilityResponse = await http
+          .get(Uri.parse('$value/api/capabilities'), headers: headers)
+          .timeout(const Duration(seconds: 25));
+
+      if (!mounted) return;
+      if (capabilityResponse.statusCode == 401) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('المدير الخارجي متصل، لكن مفتاح المدير غير موجود أو غير صحيح.'),
+        ));
+        return;
+      }
+      if (capabilityResponse.statusCode != 200) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('المدير متصل، لكن فحص العمال فشل برمز ' + capabilityResponse.statusCode.toString() + '.'),
+        ));
+        return;
+      }
+
+      final capabilities = jsonDecode(capabilityResponse.body);
+      if (capabilities is! Map<String, dynamic>) {
+        throw const FormatException('Invalid manager capabilities response');
+      }
+      final registered = capabilities['registered_workers'] ?? 0;
+      final online = capabilities['online_workers'] ?? 0;
+      final ready = capabilities['ready_workers'] ?? 0;
+      final message = ready > 0
+          ? 'اتصال المدير ناجح: ' + ready.toString() + ' عامل جاهز من ' + registered.toString() + ' مسجل (' + online.toString() + ' متصل).'
+          : registered > 0
+              ? 'المدير متصل، لكن لا يوجد عامل جاهز الآن (' + registered.toString() + ' مسجل، ' + online.toString() + ' متصل).'
+              : 'المدير الخارجي متصل وسليم، لكن لم يتم تسجيل أي Worker بعد.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 6),
+      ));
+      setState(() => capabilitiesStatus = capabilities);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الاتصال بالخادم. تأكد أن الرابط صحيح وأن الخادم يعمل ويمكن الوصول إليه. التفاصيل: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('تعذر إكمال فحص المدير والعمال: $error'),
+      ));
     } finally {
       if (mounted) setState(() => isTesting = false);
     }
@@ -2161,7 +2210,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     const Text('عنوان المدير يُقرأ تلقائيًا من ملف الاكتشاف المنشور على GitHub، ويختبر التطبيق صحته قبل استخدامه.'),
                     const SizedBox(height: 12),
-                    const Text('لا تحتاج إلى إدخال رابط المدير يدويًا. شغّل دفتر AI-Studio-Manager-Colab وانشر عنوانه في ملف الاكتشاف؛ أدخل مفتاح المدير فقط إذا كان التحقق مفعّلًا.', style: TextStyle(color: Colors.white60)),
+                    const Text('لا تحتاج إلى إدخال رابط المدير يدويًا؛ التطبيق يكتشف عنوان المدير الخارجي تلقائيًا من ملف الاكتشاف. أدخل مفتاح المدير الذي تم ضبطه عند نشر المدير، ثم اختبر اتصال المدير وجاهزية العمال كلٌ على حدة.', style: TextStyle(color: Colors.white60)),
                     const SizedBox(height: 12),
                     TextField(controller: apiKeyController, obscureText: true, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'مفتاح المدير', border: OutlineInputBorder())),
                     const SizedBox(height: 12),

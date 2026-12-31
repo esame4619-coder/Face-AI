@@ -253,3 +253,14 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+## Cloudflare Durable Object registration capacity race — 2026-12-31
+- Branch: `agent/cloudflare-registry-atomic-capacity-20261231`, based directly on `feature/shorts-studio-research`; no main-branch changes.
+- Fixed `cloudflare/worker.js`: worker existence/capacity check and upsert now execute inside one `ctx.storage.transactionSync` transaction, so concurrent requests cannot all claim the final free registration slot.
+- Added `cloudflare/tests/registry_concurrency.py`: integration test starts against a local Wrangler Durable Object, submits 80 concurrent distinct registrations with 32 clients, expects exactly 64 accepted and 16 capacity rejections, then confirms an existing worker can refresh its registration at full capacity and registry count remains 64.
+- Updated `.github/workflows/cloudflare-control-plane.yml` to run the local Durable Object concurrency integration test after Wrangler dry-run validation.
+- Commits: `cd1f2390e9cf99bcf5b0c0b53943aaa1128e8268` (atomic registration), `26c49a96d0fe44730f880f28e8144823a6c1638b` (integration test), `12063662c8da22e0fe96c324c2f6fbf289fb522d` (CI integration).
+- Validation: GitHub Actions Cloudflare Control Plane Validation run #51 (ID `52948877997`) completed **successfully** on commit `1012e1264c5c08939f6c1db79499c849091c926e`. JavaScript syntax check passed; Wrangler deploy dry-run/bundle passed; local Durable Object concurrency integration passed (80 simultaneous registrations, exactly 64 accepted and 16 rejected, existing registration refresh accepted at capacity); FFmpeg worker API contract and notebook tests passed.
+- PR #41 is open and targets `feature/shorts-studio-research`; no merge performed.
+- Live manager/worker status and real model inference are not changed by this code-only fix. The persistent Cloudflare manager still requires already-configured deployment credentials; worker compute must be provisioned on an authorized free host.
+- Next: verify the current public manager health/capability response using an authorized network probe, then continue app-to-manager contract verification and locate an already-authorized free worker host. Do not merge, modify secrets, or use paid/ephemeral compute as permanent infrastructure.

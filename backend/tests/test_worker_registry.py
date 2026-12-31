@@ -202,3 +202,51 @@ class WorkerRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkerRegistryCapacityUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {
+            "POOL_DB_PATH": str(Path(self.temp.name) / "registry.sqlite3"),
+            "WORKER_REGISTRATION_TOKEN": "test-registration-secret",
+            "MAX_REGISTERED_WORKERS": "1",
+        })
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_existing_worker_can_refresh_registration_at_capacity(self):
+        payload = {
+            "name": "worker-one",
+            "url": "https://worker-one.example",
+            "api_key": "first-key",
+            "daily_jobs": 7,
+            "capabilities": ["faceswap-image"],
+        }
+        first = worker_registry.register_worker(payload, "test-registration-secret")
+        refreshed = worker_registry.register_worker({
+            **payload,
+            "url": "https://worker-one-v2.example",
+            "api_key": "rotated-key",
+            "daily_jobs": 9,
+            "capabilities": ["faceswap-image", "faceswap-video"],
+        }, "test-registration-secret")
+
+        self.assertTrue(first["registered"])
+        self.assertTrue(refreshed["registered"])
+        status = worker_registry.registry_status()
+        self.assertEqual(status["registered"], 1)
+        self.assertEqual(status["online"], 1)
+        self.assertEqual(status["workers"][0]["name"], "worker-one")
+        self.assertEqual(status["workers"][0]["daily_jobs"], 9)
+        self.assertEqual(
+            status["workers"][0]["capabilities"],
+            ["faceswap-image", "faceswap-video"],
+        )
+        self.assertEqual(
+            worker_registry.registered_workers("faceswap-video")[0]["url"],
+            "https://worker-one-v2.example",
+        )

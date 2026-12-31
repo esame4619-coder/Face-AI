@@ -1,0 +1,72 @@
+name: Deploy General AI Hugging Face CPU Media Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["agent/huggingface-free-cpu-worker-20261231"]
+    paths:
+      - "deploy/huggingface-space/**"
+      - "backend/media_worker.py"
+      - "backend/shorts_engine.py"
+      - "backend/requirements.txt"
+      - ".github/workflows/deploy-huggingface-media-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate required deployment secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ secrets.HF_SPACE_ID }}
+          MANAGER_URL: ${{ secrets.GENERAL_AI_MANAGER_URL }}
+          REGISTRATION_TOKEN: ${{ secrets.GENERAL_AI_WORKER_REGISTRATION_TOKEN }}
+          WORKER_API_KEY: ${{ secrets.GENERAL_AI_WORKER_API_KEY }}
+        run: |
+          set -euo pipefail
+          for name in HF_TOKEN HF_SPACE_ID MANAGER_URL REGISTRATION_TOKEN WORKER_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required repository secret: $name"
+              exit 1
+            fi
+          done
+          case "$MANAGER_URL" in https://*) ;; *) echo "::error::Manager URL must use HTTPS"; exit 1 ;; esac
+      - name: Prepare isolated Space build context
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/general-ai-space/backend
+          cp deploy/huggingface-space/Dockerfile deploy/huggingface-space/README.md /tmp/general-ai-space/
+          cp deploy/huggingface-space/space_worker.py /tmp/general-ai-space/backend/
+          cp backend/requirements.txt backend/media_worker.py backend/shorts_engine.py /tmp/general-ai-space/backend/
+      - name: Create/update Space and deploy CPU worker
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ secrets.HF_SPACE_ID }}
+          MANAGER_URL: ${{ secrets.GENERAL_AI_MANAGER_URL }}
+          REGISTRATION_TOKEN: ${{ secrets.GENERAL_AI_WORKER_REGISTRATION_TOKEN }}
+          WORKER_API_KEY: ${{ secrets.GENERAL_AI_WORKER_API_KEY }}
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --upgrade huggingface_hub
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo_id = os.environ["HF_SPACE_ID"].strip()
+          api.create_repo(repo_id=repo_id, repo_type="space", space_sdk="docker", private=False, exist_ok=True)
+          api.add_space_secret(repo_id=repo_id, key="GENERAL_AI_MANAGER_URL", value=os.environ["MANAGER_URL"])
+          api.add_space_secret(repo_id=repo_id, key="GENERAL_AI_WORKER_REGISTRATION_TOKEN", value=os.environ["REGISTRATION_TOKEN"])
+          api.add_space_secret(repo_id=repo_id, key="GENERAL_AI_WORKER_API_KEY", value=os.environ["WORKER_API_KEY"])
+          public_url = "https://" + repo_id.replace("/", "-") + ".hf.space"
+          api.add_space_variable(repo_id=repo_id, key="WORKER_PUBLIC_URL", value=public_url)
+          api.upload_folder(repo_id=repo_id, repo_type="space", folder_path="/tmp/general-ai-space", commit_message="Deploy General AI CPU media worker")
+          print("Space deployment submitted. Verify worker registration and real media inference before production use.")
+          PY

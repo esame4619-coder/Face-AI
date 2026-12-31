@@ -253,3 +253,39 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+
+## Chatterbox transport failover regression — 2026-12-30
+- Branch: `agent/audio-transport-failover-20261230`, created directly from `feature/shorts-studio-research` (base head verified as `18cd29304ce88c239bb864c6808a3739d45a98b8`).
+- Added a focused regression in `backend/tests/test_audio_worker_dispatch.py`: the first healthy Chatterbox worker raises `httpx.ConnectError`; dispatch must continue to the second worker, refund the first reservation, and charge only the successful worker.
+- Updated `.github/workflows/backend-tests.yml` so pushes to isolated `agent/**` branches run the backend suite. Existing workflow currently has no agent-branch push trigger on the development branch.
+- Validation is pending a GitHub Actions run; no test result is claimed yet. No live Chatterbox model inference was performed.
+- Current blockers remain unchanged: external manager reports zero workers and all model capability flags false; a stable, free, always-on worker host and owner-controlled provisioning access are still required for live inference.
+- Next: inspect the backend Actions run for this branch, repair any test failure, then open a PR targeting `feature/shorts-studio-research` only. Do not merge or touch `main`.
+
+
+## ACE-Step polling transport failover regression — 2026-12-30
+- Added `test_ace_step_fails_over_when_poll_connection_drops` to `backend/tests/test_audio_worker_dispatch.py` on `agent/audio-transport-failover-20261230`.
+- The test simulates a connection drop during the first worker's ACE-Step result polling, verifies the manager retries the second music worker, refunds the first worker's quota reservation, and charges only the successful worker.
+- Commit: `11f4e6460372551a5eecd2e3669b22e3856a76e8`.
+- GitHub Actions result: pending; the backend workflow is configured to run on pushes to `agent/**`. No local test execution or live ACE-Step inference is claimed.
+- Infrastructure assessment: the stable Cloudflare manager is published and its discovery document is online, but the last authenticated external probe reported zero workers and all model-backed capabilities disabled. Existing notebooks require interactive Colab sessions and a temporary tunnel; these are not permanent workers. No free always-on GPU host or OCI provisioning credentials are currently available in repository configuration. Do not present an ephemeral runner or tunnel as a permanent server.
+- Next: inspect the new backend Actions result; then continue only with an automated, no-manual-intervention provisioning path that uses already-authorized free infrastructure. If no provider credentials or compute allocation are available, preserve that as a concrete owner-access blocker rather than prompting for notebook inputs or adding paid services.
+
+
+## Worker registry capacity race — 2026-12-30
+- Confirmed Backend API Tests run 474 (ID `52740210861`) completed successfully, including compile and API test steps.
+- Fixed `backend/worker_registry.py`: `register_worker` now acquires SQLite `BEGIN IMMEDIATE` before checking existing registrations and maximum capacity, preventing concurrent registrations from exceeding `MAX_REGISTERED_WORKERS`.
+- Added `test_concurrent_registrations_never_exceed_worker_capacity` in `backend/tests/test_worker_registry.py` (12 concurrent registrations, capacity 3).
+- Commits: `14d5bbc86a0bdd2b3b800baa97ed6c2319c3fd1` and `8d97ea24bb2679513b21af92af869c3446432046`.
+- Validation for this latest change: GitHub Actions run pending; no local execution claimed. No live worker or model inference performed.
+- Next: confirm the new Actions run; then audit automatic worker provisioning/deployment using only already-authorized free resources. Current discovery document identifies the Cloudflare manager but not a permanent compute provider or provisioned worker. No secrets, credentials, or billing settings are available to authorize provisioning; do not substitute temporary tunnels or paid compute.
+
+## Worker registration capacity test verified — 2026-12-31
+- Branch: `agent/audio-transport-failover-20261230`; commit under PR #40: `20d4a7a7a03924e7b90bd9943589be2ad817a3c6`.
+- Added `test_existing_worker_can_refresh_registration_at_capacity` in `backend/tests/test_worker_registry.py`: an existing worker can update URL, API key, daily quota, and capabilities at max registered capacity without creating a duplicate.
+- GitHub Actions Backend API Tests push run #477 (ID `52909764753`): **success**; `python -m py_compile audio_engines.py worker_pool.py worker_registry.py chatterbox_worker.py` passed; `pytest -q` **146 passed, 1 warning, 16 subtests passed in 1.91s**.
+- PR #40 Manager Docker Build Check run #283 (ID `52909772501`): **success**; lightweight manager image built, manager health endpoint became healthy, and authenticated FFmpeg voice conversion returned a valid MP3 (49,580 bytes). This is FFmpeg voice conversion, not Chatterbox cloning or model inference.
+- Existing PR #40 already targets `feature/shorts-studio-research`; do not create a duplicate PR. No merge performed.
+- Permanent-worker investigation: `backend-discovery.json` points to the published Cloudflare manager. `cloudflare/README.md` explicitly states the control plane is persistent but Colab workers are temporary and no free tier guarantees 24/7 GPU. The current checkpoint and repository configuration contain no OCI provisioning workflow/terraform or authorized OCI credentials/compute allocation. The external manager probe documented in PR #39 reported zero registered/online/ready workers and all model capabilities false.
+- Next: only proceed with an already-authorized free compute allocation and credentials. Without OCI/cloud provisioning authorization or an existing free always-on host, automatic permanent worker deployment cannot be performed safely; do not use GitHub-hosted ephemeral runners, temporary tunnels, or paid compute as substitutes.

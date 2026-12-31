@@ -133,16 +133,32 @@ export class WorkerRegistry extends DurableObject {
       return json({ detail: "Invalid worker registration payload" }, 400);
     }
     const sql = this.ctx.storage.sql;
-    const existing = sql.exec("SELECT name FROM workers WHERE name = ?", name).toArray().length > 0;
-    const count = sql.exec("SELECT COUNT(*) AS n FROM workers WHERE enabled = 1").toArray()[0].n;
-    if (!existing && count >= MAX_WORKERS) return json({ detail: "Worker capacity reached" }, 409);
     const now = Math.floor(Date.now() / 1000);
-    sql.exec(
-      "INSERT INTO workers(name,url,api_key,capabilities,daily_jobs,last_seen,enabled) VALUES(?,?,?,?,?,?,1) " +
-      "ON CONFLICT(name) DO UPDATE SET url=excluded.url,api_key=excluded.api_key,capabilities=excluded.capabilities,daily_jobs=excluded.daily_jobs,last_seen=excluded.last_seen,enabled=1",
-      name, workerUrl, key, JSON.stringify([...new Set(caps)]), quota, now
-    );
-    return json({ name, registered: true, last_seen: new Date(now * 1000).toISOString(), capabilities: [...new Set(caps)] });
+    const normalizedCapabilities = [...new Set(caps)];
+    let capacityReached = false;
+
+    // Keep the capacity check and upsert in one synchronous SQLite transaction.
+    // Otherwise simultaneous registrations can all observe the same free slot
+    // and permanently exceed MAX_WORKERS.
+    this.ctx.storage.transactionSync(() => {
+      const existing = sql.exec(
+        "SELECT name FROM workers WHERE name = ?", name
+      ).toArray().length > 0;
+      const count = sql.exec(
+        "SELECT COUNT(*) AS n FROM workers WHERE enabled = 1"
+      ).toArray()[0].n;
+      if (!existing && count >= MAX_WORKERS) {
+        capacityReached = true;
+        return;
+      }
+      sql.exec(
+        "INSERT INTO workers(name,url,api_key,capabilities,daily_jobs,last_seen,enabled) VALUES(?,?,?,?,?,?,1) " +
+        "ON CONFLICT(name) DO UPDATE SET url=excluded.url,api_key=excluded.api_key,capabilities=excluded.capabilities,daily_jobs=excluded.daily_jobs,last_seen=excluded.last_seen,enabled=1",
+        name, workerUrl, key, JSON.stringify(normalizedCapabilities), quota, now
+      );
+    });
+    if (capacityReached) return json({ detail: "Worker capacity reached" }, 409);
+    return json({ name, registered: true, last_seen: new Date(now * 1000).toISOString(), capabilities: normalizedCapabilities });
   }
 
   async heartbeat(request, name) {

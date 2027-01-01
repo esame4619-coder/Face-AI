@@ -1,0 +1,41 @@
+name: Hugging Face CPU Worker Validation
+
+on:
+  push:
+    branches: ["agent/hf-worker-config-tests-20270101"]
+  pull_request:
+    branches: ["feature/shorts-studio-research"]
+    paths:
+      - "deploy/huggingface-space/**"
+      - "backend/media_worker.py"
+      - "backend/shorts_engine.py"
+      - "backend/requirements.txt"
+      - "backend/tests/test_hf_space_worker.py"
+      - ".github/workflows/huggingface-space-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile worker entrypoint
+        run: python -m py_compile deploy/huggingface-space/space_worker.py backend/media_worker.py backend/shorts_engine.py backend/tests/test_hf_space_worker.py
+      - name: Install backend test dependencies
+        run: python -m pip install -r backend/requirements.txt pytest
+      - name: Run media worker contract tests
+        run: pytest -q backend/tests/test_media_worker.py backend/tests/test_hf_space_worker.py
+      - name: Build Hugging Face Docker Space image
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/general-ai-space/backend
+          cp deploy/huggingface-space/Dockerfile deploy/huggingface-space/README.md /tmp/general-ai-space/
+          cp deploy/huggingface-space/space_worker.py /tmp/general-ai-space/backend/
+          cp backend/requirements.txt backend/media_worker.py backend/shorts_engine.py /tmp/general-ai-space/backend/
+          docker build -t general-ai-hf-cpu-worker /tmp/general-ai-space

@@ -253,3 +253,12 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+## Worker Pool empty-capability guard regression — 2027-01-02
+- Working branch: `agent/worker-pool-no-worker-guard-20270102`, based on `feature/shorts-studio-research`.
+- Added `test_faceswap_dispatch_fails_clearly_when_no_capable_worker_exists` to `backend/tests/test_worker_pool.py`. It isolates SQLite state and asserts Face Swap dispatch returns the explicit no-remote-workers error when neither static nor live dynamic workers are available.
+- Commit: `d22bc9e9dd6cc7a1912b163df98ca781b62cbef5`; PR #45 targets `feature/shorts-studio-research`: https://github.com/esame4619-coder/Face-AI/pull/45.
+- Validation for the new regression is pending: no Actions run was returned for the commit on either push or pull_request event at the time of this checkpoint. Do not mark it passed until CI executes.
+- Independently verified PR #44 commit `d765dbc467d1effa5e9dc470b11632c2a68eb95a`: Hugging Face CPU Worker Validation run #4 (ID `53092916164`) succeeded, including Python compile, media worker contract tests, and Docker image build; Manager Docker Build Check run #285 (ID `53092916219`) succeeded, including manager build and a real FFmpeg voice-conversion smoke test. This is not evidence of voice cloning, FaceFusion, Chatterbox, ACE-Step, or a live deployed worker.
+- `.gitignore` on the feature branch excludes `__pycache__/`, `*.py[cod]`, and `.pytest_cache/`; no generated artifacts were added.
+- Next: verify PR #45 Actions; then prioritize the reference-sample Chatterbox voice-cloning API/worker/output contract from `AGENTS.md`. Real inference remains blocked until a live worker and model weights are available.

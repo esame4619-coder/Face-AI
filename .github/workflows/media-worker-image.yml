@@ -61,17 +61,20 @@ jobs:
           else:
               raise SystemExit("media worker did not become healthy")
 
-          try:
-              urllib.request.urlopen(base + "/api/change-voice", timeout=5)
-              raise SystemExit("unauthenticated request unexpectedly succeeded")
-          except urllib.error.HTTPError as e:
-              if e.code != 401:
-                  raise
-
           subprocess.run([
               "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
               "sine=frequency=440:duration=1", "-c:a", "pcm_s16le", "/tmp/worker-input.wav"
           ], check=True)
+          unauthorized = subprocess.run([
+              "curl", "--silent", "--show-error", "--output", "/dev/null",
+              "--write-out", "%{http_code}", "-X", "POST",
+              "-F", "audio=@/tmp/worker-input.wav",
+              "-F", "voice_type=رجل",
+              base + "/api/change-voice",
+          ], capture_output=True, text=True, check=True)
+          if unauthorized.stdout.strip() != "401":
+              raise SystemExit("unauthenticated POST was not rejected with HTTP 401")
+
           result = subprocess.run([
               "curl", "--fail", "--silent", "--show-error",
               "-H", "Authorization: Bearer ci-worker-key-not-for-production",
@@ -95,10 +98,7 @@ jobs:
 
       - name: Verify real Shorts rendering and MP4 output
         run: |
-          python - <<'PY'
-          from PIL import Image
-          Image.new("RGB", (320, 240), (30, 120, 210)).save("/tmp/worker-short.png")
-          PY
+          ffmpeg -y -v error -f lavfi -i color=c=blue:s=320x240 -frames:v 1 /tmp/worker-short.png
           curl --fail --silent --show-error \
             -H "Authorization: Bearer ci-worker-key-not-for-production" \
             -F "images=@/tmp/worker-short.png" \

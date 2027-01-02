@@ -270,3 +270,10 @@
 - PR #45 Actions inspection: Manager Docker Build Check run 287 (ID `53252119236`) succeeded, including manager image build and FFmpeg conversion smoke test. This workflow does not execute the backend pytest suite, so it does not validate either Worker Pool regression.
 - The added capability test has not yet run in CI; do not claim it passed. The push commit should trigger branch CI; inspect the resulting Backend API Tests run and repair any failure.
 - Next task: inspect backend CI result for commit `04d68234a443438acb77cc991c8d19093f1ccce4`; if successful, continue with the highest incomplete AGENTS.md priority, the reference-sample Chatterbox API/worker/output contract. Real inference remains unverified pending a live model worker.
+
+
+## Backend CI trigger correction — 2027-01-02
+- Root cause found: `.github/workflows/backend-tests.yml` only listened for pushes to `main`, `feature/shorts-studio-research`, and `infra/cloudflare-durable-control-plane`. Isolated `agent/**` branches were excluded, so PR #45's backend pytest suite never started despite the source test change.
+- Fixed the push branch filter to include `agent/**` while preserving existing branches, paths, workflow steps, and permissions. No secrets or repository permissions changed.
+- Commit: `2efffab5093c8c9303aa46c6109227cf0930453d` on `agent/worker-pool-no-worker-guard-20270102`.
+- Next: verify that this commit triggers Backend API Tests; inspect the job logs and fix any real failures. Do not treat Docker Build Check as backend pytest validation.

@@ -1,0 +1,102 @@
+name: Persistent Media Worker Image
+
+on:
+  push:
+    branches:
+      - infra/general-ai-agent-foundation
+    paths:
+      - "backend/media_worker.py"
+      - "backend/shorts_engine.py"
+      - "backend/Dockerfile.media-worker"
+      - "docker-compose.media-worker.yml"
+      - ".github/workflows/media-worker-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-worker-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate persistent-worker Compose configuration
+        env:
+          WORKER_DOMAIN: worker.example.invalid
+          WORKER_REGISTRATION_TOKEN: ci-registration-token-not-for-production
+          WORKER_API_KEY: ci-worker-key-not-for-production
+        run: docker compose -f docker-compose.media-worker.yml config --quiet
+
+      - name: Build isolated CPU media-worker image
+        run: docker build --pull -f backend/Dockerfile.media-worker -t general-ai-media-worker:ci backend
+
+      - name: Start worker with isolated CI credentials
+        run: |
+          docker run -d --name general-ai-media-worker-ci \
+            -p 127.0.0.1:18000:8000 \
+            -e WORKER_API_KEY=ci-worker-key-not-for-production \
+            -e MANAGER_URL=https://general-ai-control-plane.esam1905.workers.dev \
+            general-ai-media-worker:ci
+
+      - name: Verify health, authentication, and real FFmpeg voice processing
+        run: |
+          python - <<'PY'
+          import json, subprocess, time, urllib.request, urllib.error
+          base = "http://127.0.0.1:18000"
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen(base + "/health", timeout=3) as r:
+                      health = json.load(r)
+                  if health.get("status") == "online" and health.get("engine_available") is True:
+                      break
+              except Exception:
+                  time.sleep(2)
+          else:
+              raise SystemExit("media worker did not become healthy")
+
+          try:
+              urllib.request.urlopen(base + "/api/change-voice", timeout=5)
+              raise SystemExit("unauthenticated request unexpectedly succeeded")
+          except urllib.error.HTTPError as e:
+              if e.code != 401:
+                  raise
+
+          subprocess.run([
+              "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+              "sine=frequency=440:duration=1", "-c:a", "pcm_s16le", "/tmp/worker-input.wav"
+          ], check=True)
+          result = subprocess.run([
+              "curl", "--fail", "--silent", "--show-error",
+              "-H", "Authorization: Bearer ci-worker-key-not-for-production",
+              "-F", "audio=@/tmp/worker-input.wav",
+              "-F", "voice_type=رجل",
+              "-F", "accent=مصري",
+              base + "/api/change-voice",
+              "-o", "/tmp/worker-output.mp3"
+          ], capture_output=True, text=True)
+          if result.returncode:
+              raise SystemExit(result.stderr or "voice-effects request failed")
+          probe = subprocess.run([
+              "ffprobe", "-v", "error", "-select_streams", "a:0",
+              "-show_entries", "stream=codec_name", "-of", "default=nw=1:nk=1",
+              "/tmp/worker-output.mp3"
+          ], check=True, capture_output=True, text=True)
+          if "mp3" not in probe.stdout.lower():
+              raise SystemExit("worker output is not a valid MP3 stream")
+          print("PASS: worker health, auth rejection, and real FFmpeg processing")
+          PY
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs general-ai-media-worker-ci || true
+
+      - name: Stop worker
+        if: always()
+        run: docker rm -f general-ai-media-worker-ci || true

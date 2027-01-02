@@ -253,3 +253,27 @@
 - Reason for containment: recent Gemini agent runs hit the shared free-tier 429 quota. Manual workflows remain available; automatic jobs no longer burn quota on routine pushes/schedules.
 - Blocker: no OpenHands host or coding-model provider credential is configured. Do not add paid services or claim an always-on free model endpoint.
 - Next task: select and verify a free/owner-controlled OpenHands execution host and a coding-capable provider, then implement a manual, branch-scoped OpenHands workflow with least-privilege GitHub access. Keep `main` untouched.
+
+## Worker Pool empty-capability guard regression — 2027-01-02
+- Working branch: `agent/worker-pool-no-worker-guard-20270102`, based on `feature/shorts-studio-research`.
+- Added `test_faceswap_dispatch_fails_clearly_when_no_capable_worker_exists` to `backend/tests/test_worker_pool.py`. It isolates SQLite state and asserts Face Swap dispatch returns the explicit no-remote-workers error when neither static nor live dynamic workers are available.
+- Commit: `d22bc9e9dd6cc7a1912b163df98ca781b62cbef5`; PR #45 targets `feature/shorts-studio-research`: https://github.com/esame4619-coder/Face-AI/pull/45.
+- Validation for the new regression is pending: no Actions run was returned for the commit on either push or pull_request event at the time of this checkpoint. Do not mark it passed until CI executes.
+- Independently verified PR #44 commit `d765dbc467d1effa5e9dc470b11632c2a68eb95a`: Hugging Face CPU Worker Validation run #4 (ID `53092916164`) succeeded, including Python compile, media worker contract tests, and Docker image build; Manager Docker Build Check run #285 (ID `53092916219`) succeeded, including manager build and a real FFmpeg voice-conversion smoke test. This is not evidence of voice cloning, FaceFusion, Chatterbox, ACE-Step, or a live deployed worker.
+- `.gitignore` on the feature branch excludes `__pycache__/`, `*.py[cod]`, and `.pytest_cache/`; no generated artifacts were added.
+- Next: verify PR #45 Actions; then prioritize the reference-sample Chatterbox voice-cloning API/worker/output contract from `AGENTS.md`. Real inference remains blocked until a live worker and model weights are available.
+
+
+## Capability-filter regression follow-up — 2027-01-02
+- Added `test_faceswap_dispatch_ignores_worker_without_image_capability` to `backend/tests/test_worker_pool.py`. The test registers a live-in-registry video-only worker in an isolated SQLite database, verifies it is discoverable for `faceswap-video` but excluded from `faceswap-image`, and asserts image dispatch exits with the explicit no-worker error without making a network request.
+- Commit: `04d68234a443438acb77cc991c8d19093f1ccce4` on `agent/worker-pool-no-worker-guard-20270102`; PR #45 remains the existing review target.
+- PR #45 Actions inspection: Manager Docker Build Check run 287 (ID `53252119236`) succeeded, including manager image build and FFmpeg conversion smoke test. This workflow does not execute the backend pytest suite, so it does not validate either Worker Pool regression.
+- The added capability test has not yet run in CI; do not claim it passed. The push commit should trigger branch CI; inspect the resulting Backend API Tests run and repair any failure.
+- Next task: inspect backend CI result for commit `04d68234a443438acb77cc991c8d19093f1ccce4`; if successful, continue with the highest incomplete AGENTS.md priority, the reference-sample Chatterbox API/worker/output contract. Real inference remains unverified pending a live model worker.
+
+
+## Backend CI trigger correction — 2027-01-02
+- Root cause found: `.github/workflows/backend-tests.yml` only listened for pushes to `main`, `feature/shorts-studio-research`, and `infra/cloudflare-durable-control-plane`. Isolated `agent/**` branches were excluded, so PR #45's backend pytest suite never started despite the source test change.
+- Fixed the push branch filter to include `agent/**` while preserving existing branches, paths, workflow steps, and permissions. No secrets or repository permissions changed.
+- Commit: `2efffab5093c8c9303aa46c6109227cf0930453d` on `agent/worker-pool-no-worker-guard-20270102`.
+- Next: verify that this commit triggers Backend API Tests; inspect the job logs and fix any real failures. Do not treat Docker Build Check as backend pytest validation.

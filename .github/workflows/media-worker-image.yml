@@ -90,7 +90,37 @@ jobs:
           ], check=True, capture_output=True, text=True)
           if "mp3" not in probe.stdout.lower():
               raise SystemExit("worker output is not a valid MP3 stream")
-          print("PASS: worker health, auth rejection, and real FFmpeg processing")
+          print("PASS: worker health, auth rejection, and real FFmpeg voice-effects processing")
+          PY
+
+      - name: Verify real Shorts rendering and MP4 output
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          Image.new("RGB", (320, 240), (30, 120, 210)).save("/tmp/worker-short.png")
+          PY
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ci-worker-key-not-for-production" \
+            -F "images=@/tmp/worker-short.png" \
+            -F "aspect=9:16" \
+            -F "seconds_per_image=1" \
+            http://127.0.0.1:18000/api/shorts/render \
+            -o /tmp/worker-short.mp4
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=codec_name,width,height \
+            -of default=noprint_wrappers=1 /tmp/worker-short.mp4
+
+      - name: Verify deployed control-plane liveness and discovery
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          base = "https://general-ai-control-plane.esam1905.workers.dev"
+          for path in ("/health", "/backend-discovery.json"):
+              with urllib.request.urlopen(base + path, timeout=15) as response:
+                  payload = json.load(response)
+                  if response.status != 200 or payload.get("status") != "online":
+                      raise SystemExit(f"Control plane check failed: {path}: {payload}")
+                  print(f"PASS {path}: {payload}")
           PY
 
       - name: Show container logs on failure

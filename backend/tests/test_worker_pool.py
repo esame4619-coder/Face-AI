@@ -576,3 +576,14 @@ def test_usage_database_connection_applies_busy_timeout(tmp_path, monkeypatch):
     monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "busy-timeout.sqlite3"))
     with worker_pool._usage_connection(timeout=7) as db:
         assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 7000
+
+def test_faceswap_dispatch_fails_clearly_when_no_capable_worker_exists(monkeypatch, tmp_path):
+    import asyncio
+    import pytest
+
+    monkeypatch.delenv("WORKERS_JSON", raising=False)
+    monkeypatch.setenv("POOL_DB_PATH", str(tmp_path / "empty-registry.sqlite3"))
+    monkeypatch.setenv("WORKER_HEARTBEAT_TTL_SECONDS", "180")
+
+    with pytest.raises(RuntimeError, match="No remote workers are configured"):
+        asyncio.run(worker_pool.dispatch_faceswap(b"source", b"target"))
